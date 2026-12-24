@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   type CheckResult,
   explainProblem,
@@ -9,7 +9,8 @@ import {
   type Survey,
 } from '../core/index.ts';
 import { aliases } from '../core/internal/read/table.ts';
-import { download, Results } from './results.tsx';
+import { clearDownloads, download } from './download.ts';
+import { Results } from './results.tsx';
 import { distance, l, t } from './shared.tsx';
 import type { Request, Response } from './worker.ts';
 export function SurveyPanel() {
@@ -31,13 +32,22 @@ export function SurveyPanel() {
     settings = useRef<OpenOptions>({});
   const [limit, more] = useState(150);
   const sensitive = all ? 'all' : names;
-  function focus() {
-    requestAnimationFrame(() => {
-      panel.current?.focus({ preventScroll: true });
-      panel.current?.scrollIntoView({ block: 'start' });
-    });
+  // Move focus in the same render as the new controls. A delayed callback
+  // can otherwise steal the next keystroke from a user who moved on.
+  const pendingFocus = useRef<string | undefined>(undefined);
+  function focus(selector = '') {
+    pendingFocus.current = selector;
   }
+  useLayoutEffect(() => {
+    const selector = pendingFocus.current;
+    if (selector === undefined) return;
+    pendingFocus.current = undefined;
+    const target = (selector ? panel.current?.querySelector<HTMLElement>(selector) : null) ?? panel.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: target === panel.current ? 'start' : 'nearest' });
+  });
   function clear() {
+    clearDownloads();
     worker.current?.terminate();
     worker.current = null;
     extras.current = {};
@@ -61,6 +71,7 @@ export function SurveyPanel() {
       const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
       worker.current = w;
       w.onmessage = ({ data: d }: { data: Response }) => {
+        if (worker.current !== w) return;
         if (d.level) {
           suggest(d.level);
           return;
@@ -83,9 +94,14 @@ export function SurveyPanel() {
           save(d.downloads ? d : undefined);
         }
         if (d.plans) list(d.plans);
-        focus();
+        if (d.problem) focus('[role=alert]');
+        else if (d.plans) focus('.plansSection h3');
+        else if (d.result) focus('.result h2');
+        else if (d.survey)
+          focus(d.survey.species.length ? 'input[type=search]' : '.questions input[type=checkbox]');
       };
       w.onerror = () => {
+        if (worker.current !== w) return;
         stage(undefined);
         problem({ file: 'worker', code: 'format', stops: true });
       };
@@ -112,9 +128,12 @@ export function SurveyPanel() {
         e.preventDefault();
         if (e.dataTransfer) open([...e.dataTransfer.files]);
       };
+    window.addEventListener('pagehide', clear);
     document.addEventListener('dragover', over);
     document.addEventListener('drop', drop);
     return () => {
+      clearDownloads();
+      window.removeEventListener('pagehide', clear);
       document.removeEventListener('dragover', over);
       document.removeEventListener('drop', drop);
       worker.current?.terminate();
@@ -149,7 +168,13 @@ export function SurveyPanel() {
             onChange={(e) => open([...(e.currentTarget.files ?? [])])}
           />
           {s || progress || error ? (
-            <button type="button" onClick={clear}>
+            <button
+              type="button"
+              onClick={() => {
+                clear();
+                focus('.open button');
+              }}
+            >
               {progress ? t.stop : t.restart}
             </button>
           ) : typeof Worker === 'undefined' ? (
@@ -163,6 +188,7 @@ export function SurveyPanel() {
         </div>
       </div>
       {!s && !progress && <p>{t.accepts}</p>}
+      {(s || progress || error) && <small>{t.clearHint}</small>}
       {progress && (
         <p role="status">
           {t[progress[0] as 'first']} · {progress[1]} / {progress[2]}{' '}
@@ -170,7 +196,7 @@ export function SurveyPanel() {
         </p>
       )}
       {error && (
-        <div role="alert" class="alarm">
+        <div tabIndex={-1} role="alert" class="alarm">
           {error.file === 'worker' ? t.noWorker : explainProblem(error, l)}
           {error.code === 'date-order' && (
             <div class="actions">
@@ -230,7 +256,12 @@ export function SurveyPanel() {
             <>
               <label>
                 {t.search}
-                <input type="search" value={query} onInput={(e) => search(e.currentTarget.value)} />
+                <input
+                  autoComplete="off"
+                  type="search"
+                  value={query}
+                  onInput={(e) => search(e.currentTarget.value)}
+                />
               </label>
               <div class="species">
                 {matches.slice(0, limit).map((x) => (
@@ -271,16 +302,17 @@ export function SurveyPanel() {
             </button>
           )}
           <h3>{t['q-level']}</h3>
+          <p>{t.gridHint}</p>
           <div class="actions">
             {([1, 0.1, 0.01, 0.001] as Level[]).map((x) => (
               <label key={x}>
                 <input type="radio" name="level" checked={(level ?? hint) === x} onChange={() => choose(x)} />
-                {distance(x * 40000)}
+                {x.toLocaleString(l)}° · {distance(x * 111320)}
               </label>
             ))}
           </div>
           <p>
-            {t.auto} · {distance(hint * 40000)}
+            {t.auto} · {hint.toLocaleString(l)}° · {distance(hint * 111320)}
           </p>
           <label>
             <input

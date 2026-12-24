@@ -1,17 +1,11 @@
 import type { CheckResult, Finding, Plan, PlanName } from '../core/index.ts';
 import { required } from '../core/internal/required.ts';
 import { limitations, outcome, reasonText, repairText } from '../core/report.ts';
+import { download } from './download.ts';
 import { Grid } from './grid.tsx';
 import { distance, l, t } from './shared.tsx';
 import type { Request, Response } from './worker.ts';
-export function download(blob: Blob, name: string) {
-  const a = document.createElement('a'),
-    url = URL.createObjectURL(blob);
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
-}
+
 type Send = (r: Request) => void;
 const titles: Record<PlanName, string> = {
   links: t.p1,
@@ -26,11 +20,11 @@ function Plans({ plans, send }: { plans: Plan[]; send: Send }) {
   );
   return (
     <div class="plansSection">
-      <h3>{t.repairs}</h3>
+      <h3 tabIndex={-1}>{t.repairs}</h3>
       <p>
         {t.suggest} {t['too-much']}
       </p>
-      {plans[3]?.recommended && <p class="alarm">{t['not-enough']}</p>}
+      {plans.some((p) => p.name === 'leave-out' && p.recommended) && <p class="alarm">{t['not-enough']}</p>}
       <div class="plans">
         {[...plans]
           .sort((a, b) => Number(b.recommended) - Number(a.recommended))
@@ -62,9 +56,11 @@ function Plans({ plans, send }: { plans: Plan[]; send: Send }) {
                 <br />
                 <b>
                   {p.closestAfter === null
-                    ? p.reachesLevel
-                      ? t.unchanged
-                      : t.unavailable
+                    ? p.name === 'leave-out'
+                      ? t.omitted
+                      : p.reachesLevel
+                        ? t.unchanged
+                        : t.unavailable
                     : distance(p.closestAfter)}
                 </b>
               </p>
@@ -138,13 +134,13 @@ export function Results({
     by.set(f.reason, rows);
   }
   const test = r.selfTest,
-    leak = r.outcome === 'leaks-found',
+    leak = r.outcome === 'leaks-found' || r.outcome === 'inconclusive',
     first = r.findings.find((x) => x.within === r.closest && x.severity !== 'look');
   return (
     <div class="result">
       <div class="resultHead">
         <div>
-          <h2>{saved ? t.after : t.findings}</h2>
+          <h2 tabIndex={-1}>{saved ? t.after : t.findings}</h2>
           <h3 class={leak ? 'alarm' : ''}>{outcome(r, l)}</h3>
           <p>{limitations(r, l)}</p>
           <p>{t.contact}</p>
@@ -157,12 +153,17 @@ export function Results({
       {[...by].map(([reason, rows]) => (
         <Table key={reason} rows={rows} />
       ))}
-      <h3>{t.thief}</h3>
-      <p>
-        {test
-          ? `${t['thief-2'].replace('{n}', String(test.tested)).replace('{d}', distance(test.half))} ${t.nine}: ${distance(test.nineInTen)}.`
-          : t.small}
-      </p>
+      {r.sensitiveRows > 0 && (
+        <>
+          {' '}
+          <h3>{test ? t.thief : t.trials}</h3>
+          <p>
+            {test
+              ? `${t['thief-2'].replace('{n}', String(test.tested)).replace('{d}', distance(test.half))} ${t.nine}: ${distance(test.nineInTen)}.`
+              : t.small}
+          </p>
+        </>
+      )}
       <div class="actions">
         {!saved && !plans && (
           <button class="primary" type="button" onClick={() => send({ action: 'plans' })}>
@@ -180,6 +181,7 @@ export function Results({
       {saved && (
         <>
           <h3>{t.publish}</h3>
+          {!Object.keys(saved.downloads ?? {}).length && <p>{t.noCopy}</p>}
           <p>{t.final}</p>
           <p>{t.note}</p>
           <div class="actions">
