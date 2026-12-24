@@ -35,4 +35,7 @@ if (existsSync('src/cli/main.ts')) {
   });
   chmodSync('bin/cli.js', 0o755);
 }
-if (!quiet) execFileSync('npx', ['tsc', '-p', 'tsconfig.lib.json'], { stdio: 'inherit' });
+// npm packs a Git dependency after prepare, including its declaration files.
+// Quiet controls logging only. Both install paths must ship the same API.
+execFileSync('tsc', ['-p', 'tsconfig.lib.json'], { stdio: 'inherit' });
+if (!existsSync('lib/index.d.ts')) throw new Error('Missing public TypeScript declarations');

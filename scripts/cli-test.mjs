@@ -10,6 +10,7 @@ const cli = (status, ...args) => {
   return r.stdout;
 };
 try {
+  assert.match(readFileSync('lib/index.d.ts', 'utf8'), /checkSurvey/);
   const file = 'data/demo/survey-second-copy.csv',
     s = ['--sensitive', 'Lucernictis ficta'];
   const a = cli(1, 'check', file, ...s);
