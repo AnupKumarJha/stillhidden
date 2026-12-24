@@ -1,11 +1,11 @@
 # What we measured
 
-Run `npm ci && npm run verify`. The [register](../src/proof/checks.ts) fixes inputs, sources and tolerances. The browser, tests and CLI share these comparisons. The [source inventory](../data/SOURCES.md) covers files and licences. Use `npm run proof -- --json` after building to print all results. There are 107 comparisons, 103 matches, four differences and no unexpected failures. These are heterogeneous checks, not a percentage accuracy score.
+Run `npm ci && npm run verify`. The [register](../src/proof/checks.ts) fixes inputs, sources and tolerances. The browser, tests and CLI share these comparisons. The [source inventory](../data/SOURCES.md) covers files and licences. After building, `npm run proof -- --json` writes all results to `docs/proof-results.json`. There are 107 comparisons, 103 matches, four differences and no unexpected failures. These are heterogeneous checks, not a percentage accuracy score.
 
 ## Published disagreements
 
 - [Georeferencing Best Practices, UTM](https://docs.gbif.org/georeferencing-best-practices/1.0/en/) gives 699,582 m east and band 30T in the London example. The Krüger series yields about 699,579.24 m, consistent with PROJ for that input. The latitude lies in U. The one metre tolerance and exact band comparison stand.
-- [The distribution modelling study](https://doi.org/10.1111/cobi.70050) reports mean displacements of 10.3 km (SD 5.0, 65 records), 13.0 km (SD 5.9, 75) and 12.5 km (SD 5.3, 172). A 20,000-draw uniform 0.2° cell model near 36° N gives about 10.49 km. The last two means lie outside twice their respective published standard errors. The calculation assumes independent uniform positions inside a fixed cell. Why those two samples differ is unresolved.
+- [The distribution modelling study](https://pmc.ncbi.nlm.nih.gov/articles/PMC12451486/) reports mean displacements of 10.3 km (SD 5.0, 65 records), 13.0 km (SD 5.9, 75) and 12.5 km (SD 5.3, 172). A 20,000-draw uniform 0.2° cell model near 36° N gives about 10.49 km. The last two means lie outside twice their respective published standard errors. The calculation assumes independent uniform positions inside a fixed cell. Why those two samples differ is unresolved.
 
 ## Independent holdout
 
@@ -15,7 +15,7 @@ A separate check using the local 2024 common-species extract reproduced the scou
 
 ## Earlier calibration on species held out from tuning
 
-These are the project research run of 24 December 2026, **not recomputed by the current engine**. On [GBIF](https://www.gbif.org/occurrence/search) select [iNaturalist Research-grade Observations](https://doi.org/10.15468/ab3s5x), 2024, CC0, Least Concern, coordinate uncertainty 0–100 m, each country below. Source records can change. Hold out every 25th species on a 0.1° grid. Positions and absolute times are deliberately excluded from this repository. Printed and measured medians are metres. The last columns measure coverage of the two predicted distances for detected records.
+These are the project research run of 24 December 2026, **not recomputed by the current engine**. On [GBIF](https://techdocs.gbif.org/en/openapi/v1/occurrence) select [iNaturalist Research-grade Observations](https://api.gbif.org/v1/dataset/50c9509d-22c7-4a22-a47d-8c48425ef4a7), 2024, CC0, Least Concern, coordinate uncertainty 0–100 m, each country below. Source records can change. Hold out every 25th species on a 0.1° grid. Positions and absolute times are deliberately excluded from this repository. Printed and measured medians are metres. The last columns measure coverage of the two predicted distances for detected records.
 
 | Country      | Hidden | Found | Printed | Measured | Half | Nine in ten |
 | ------------ | -----: | ----: | ------: | -------: | ---: | ----------: |
@@ -70,4 +70,8 @@ After the build, run `node scripts/performance.mjs`. One laptop run of the regul
 
 ## Local misuse exercise
 
-A ten-minute exercise used invented records, the browser including print and page source, worker messages, command output, exported notes and reports, and the public library. These probes found no inferred coordinates in those results. Three input clues survived in early versions of the cleaned exports. One was in a column name, one used Devanagari digits in a note, and one was in a photo directory name. They are now regression cases. Nine intact JPEG fixtures decoded in Chrome after metadata removal with the same displayed sizes. The tenth fixture is deliberately truncated. Results from this exercise cannot rule out other disclosures or repeated probing.
+An initial ten-minute exercise used invented records, the browser including print and page source, worker messages, command output, exported notes and reports, and the public library. These probes found no inferred coordinates in those results. Three input clues survived in early versions of the cleaned exports. One was in a column name, one used Devanagari digits in a note, and one was in a photo directory name. They are now regression cases. Nine intact JPEG fixtures decoded in Chrome after metadata removal with the same displayed sizes. The tenth fixture is deliberately truncated. Results from this exercise cannot rule out other disclosures or repeated probing.
+
+Further review found that a distance derived from a supplied original could be used to probe an inferred position. Group medians have the same problem. Both are disabled. A second review found that precision calculated from a written position or JPEG could encode latitude. An uncertainty value on an open row could also identify that row as a helper. Regression tests compare responses to changed invented inputs, including plans, notes and rechecks. The tool flags repeated blurs without calculating the overlap of uploaded positions. The benchmark measures the internal model on inventions. Some model distances are withheld from user reports.
+
+For `txt-05`, the [BDQ test file](https://raw.githubusercontent.com/tdwg/bdq/master/tg2/_review/docs/guide/implementers/TG2_test_validation_data.csv) supplies the UTM input in dataID 106. It declines to amend the record because the declared format conflicts with the string. The reference conversion comes from PROJ 9.8.1, EPSG 32754 to 4326, rounded to three latitude and two longitude decimals. This check tests parsing, not BDQ amendment policy.

@@ -10,19 +10,20 @@ import { blur, geo, squareOffsets, written } from './reference.ts';
 const sources = {
   GBP: 'https://docs.gbif.org/georeferencing-best-practices/1.0/en/',
   CH: 'https://docs.gbif.org/sensitive-species-best-practices/master/en/',
-  CWM: 'https://doi.org/10.1186/1476-072X-7-45',
+  CWM: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2526988/',
   SNY: 'https://pubs.usgs.gov/pp/1395/report.pdf',
   DWC: 'https://dwc.tdwg.org/terms/',
   DWT: 'https://dwc.tdwg.org/text/',
   SYM: 'https://docs.symbiota.org/Collection_Manager_Guide/Data_Publishing/redacting_obscuring_data/',
-  ALA: 'https://github.com/AtlasOfLivingAustralia/sds',
-  INA: 'https://github.com/inaturalist/inaturalist/blob/main/app/models/observation.rb',
-  OBS: 'https://doi.org/10.1111/cobi.70050',
+  ALA: 'https://raw.githubusercontent.com/AtlasOfLivingAustralia/sds/d3caedad9879268b716dc08473207daf98c91a43/src/test/java/au/org/ala/sds/util/GeneralisedLocationTest.java',
+  ALA2: 'https://raw.githubusercontent.com/AtlasOfLivingAustralia/sds/d3caedad9879268b716dc08473207daf98c91a43/src/test/java/au/org/ala/sds/GeneraliseTest.java',
+  INA: 'https://help.inaturalist.org/en/support/solutions/articles/151000169938-what-is-geoprivacy-what-does-it-mean-for-an-observation-to-be-obscured-',
+  OBS: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12451486/',
   RASD: 'https://github.com/tdwg/sensitive-species-extension',
   CDP: 'https://github.com/tdwg/camtrap-dp/tree/main/example',
   REPO: 'https://github.com/AnupKumarJha/stillhidden/tree/main/data',
   CIPA: 'https://www.cipa.jp/e/std/std-sec.html',
-  BDQ: 'https://github.com/tdwg/bdq',
+  BDQ: 'https://raw.githubusercontent.com/tdwg/bdq/master/tg2/_review/docs/guide/implementers/TG2_test_validation_data.csv',
   RFC: 'https://www.rfc-editor.org/rfc/rfc5870#section-6.2',
   OLC: 'https://github.com/google/open-location-code/blob/main/test_data/decoding.csv',
   NIST: 'https://csrc.nist.gov/projects/cryptographic-standards-and-guidelines/example-values',
@@ -209,7 +210,7 @@ add(
 add(
   'blur-07',
   '10 km rule, second test file',
-  'ALA',
+  'ALA2',
   'GeneraliseTest.java',
   '-35.3, 149.1',
   0,
@@ -362,14 +363,14 @@ add(
   'exact at 4 decimals',
   () => written(2, '121d 10\' 34" W'),
 );
-add('txt-04', 'In words', 'BDQ', 'BDQ test data, row 95', '-23.712, 140.500', 0, 'exact at 3 decimals', () =>
+add('txt-04', 'In words', 'BDQ', 'BDQ dataID 95', '-23.712, 140.500', 0, 'exact at 3 decimals', () =>
   written(3, '23 degrees 42.72 minutes south 140 degrees 30 minutes east'),
 );
 add(
   'txt-05',
-  'UTM without separators in the south',
+  'Southern UTM coordinates with spaces',
   'BDQ',
-  'BDQ test data, row 106',
+  'BDQ dataID 106, input only. Reference from PROJ 9.8.1, EPSG 32754',
   '-23.712, 139.92',
   0,
   'exact at the decimals printed',
@@ -433,13 +434,13 @@ add(
 );
 add(
   'txt-13',
-  'Twelve harmless strings (weights, times, ISBN, quadrats) raise nothing',
+  'Twelve weights, times, codes and descriptions yield no coordinate pair',
   'REPO',
   'REPO',
   0,
   0,
   'exact',
-  () => written(12, 'list in `coordtext.mjs`'),
+  () => written(12, 'examples in reference.ts'),
 );
 add('txt-14', 'Direction words', 'GBP', 'GBP section 3.4.5', '45, 22.5, 11.25', 0, 'exact', () =>
   written(13, 'N, NE, NNE'),
@@ -728,7 +729,7 @@ add(
 );
 add(
   'fmt-03',
-  'Every IRI we write exists in the vocabulary',
+  'Every tested treatment and reason IRI matches the draft vocabulary',
   'RASD',
   'RASD vocabulary v0.3',
   0,
@@ -938,7 +939,7 @@ add(
 );
 add(
   'own-07',
-  'No output without the original holds a number pair near the hidden place',
+  'No coordinate pair detected in the demo summary or its reports without an original',
   'REPO',
   'Seeds 101 and 202 or demo',
   0,

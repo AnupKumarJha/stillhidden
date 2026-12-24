@@ -8,8 +8,10 @@ The entry point is [src/core/index.ts](../src/core/index.ts). The public survey 
 4. [Repair](../src/core/internal/repair.ts) clones the source tables, applies edits, serializes and checks again. An unresolved repair stops after ten passes. A withheld record has no row left to test. The unchanged older publication still matters. Check the exported files and the note separately.
 5. The site keeps live handles in a dedicated worker. The page receives survey summaries, findings, plan summaries and downloads on request. The offline worker caches static application paths. No input goes into its cache. The invented demonstration has its own fixed input, deliberately separate from the upload path.
 
+The [website](https://stillhidden.vercel.app/) runs the same checks as `npx github:AnupKumarJha/stillhidden --help` describes. The site caches application files for offline use. Clear files terminates the survey worker, releases download URLs and clears the form. The app does not control files saved to disk or when the browser reclaims memory.
+
 ## Rebuilding
 
-Use Node 22 or newer with npm. Run `npm ci` then `npm run verify`. The build bundles the public API and CLI with esbuild and the pages with Vite. Git dependencies run the prepare script. The public exports map permits the top-level library. This is API design, not isolation from a programmer with source access. ZIP uses fflate and SHA-256 uses the synchronous implementation in @noble/hashes. Fontsource supplies Overpass and Overpass Mono locally.
+For version 0.1.0 use Node 24 LTS or Node 22.12+ in the 22.x line with npm. Run `npm ci` then `npm run verify`. The build bundles the public API and CLI with esbuild and the pages with Vite. Git dependencies run the prepare script. The public exports map permits the top-level library. This is API design, not isolation from a programmer with source access. ZIP uses fflate and SHA-256 uses the synchronous implementation in @noble/hashes. Fontsource supplies Overpass and Overpass Mono locally.
 
 `node scripts/make-data.mjs` regenerates the typed asset modules for the browser and CLI. Verification compares them against the data directory. `npm run bench` is independent of the short Proof run.
