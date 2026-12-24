@@ -1,57 +1,115 @@
-import {expect,it} from 'vitest'
-import * as api from '../src/core/index.ts'
-import {scan} from '../src/core/internal/coordinates.ts'
-import {between,type Point} from '../src/core/internal/geo.ts'
-import {fileOf} from '../src/core/internal/read/table.ts'
-import {demoSurvey} from '../src/proof/demo.ts'
-import {groups} from '../src/proof/checks.ts'
-function nearTruth(raw:unknown,targets:Point[]){
- const s=typeof raw==='string'?raw:JSON.stringify(raw)
- for(const text of [s,s.replaceAll('"',' ').replaceAll('[',' ').replaceAll(']',' ')]){
- for(const m of scan(text))if(targets.some(p=>between(p,[m.lat,m.lon])<3000||between(p,[m.lon,m.lat])<3000))return true
- for(const [a,b] of targets)if(s.includes(String(a))||s.includes(String(b)))return true
- }
- return false
+import { expect, it } from 'vitest';
+import * as api from '../src/core/index.ts';
+import { scan } from '../src/core/internal/coordinates.ts';
+import { between, type Point } from '../src/core/internal/geo.ts';
+import { fileOf } from '../src/core/internal/read/table.ts';
+import { groups } from '../src/proof/checks.ts';
+import { demoSurvey } from '../src/proof/demo.ts';
+
+function nearTruth(raw: unknown, targets: Point[]) {
+  const s = typeof raw === 'string' ? raw : JSON.stringify(raw);
+  for (const text of [s, s.replaceAll('"', ' ').replaceAll('[', ' ').replaceAll(']', ' ')]) {
+    for (const m of scan(text))
+      if (targets.some((p) => between(p, [m.lat, m.lon]) < 3000 || between(p, [m.lon, m.lat]) < 3000))
+        return true;
+    for (const [a, b] of targets) if (s.includes(String(a)) || s.includes(String(b))) return true;
+  }
+  return false;
 }
-it('107 comparisons and a narrow runtime surface',()=>{
- expect(groups.flatMap(g=>g.checks)).toHaveLength(107)
- expect(Object.keys(api).sort()).toEqual('InputProblem applyPlan blurredAgain checkSurvey explainFinding explainProblem formatDistance openOriginal openSurvey planRepairs toSquare version writeReport'.split(' ').sort())
-})
-it('harm-1 reports, notes, handles and plans carry no positions',()=>{
- for(let i=0;i<200;i++){
- const truth:Point=[-12.45551-i*.000001,-118.64401+i*.000001]
- const open:Point=[truth[0]+.001,truth[1]+.002]
- const file=fileOf('survey.csv',`id,species,lat,lon,accuracy,remarks\na,hidden,-12.40,-118.72,15500,"geo:${truth.join(',')}"\nb,open,${open.join(',')},25,ordinary`)
- const survey=api.openSurvey([file]),o={sensitive:['hidden'],level:.1 as const,salt:String(i)}
- const result=api.checkSurvey(survey,o),plans=api.planRepairs(survey,o)
- const share:unknown[]=[survey,result,plans]
- for(const language of ['en','es'] as const){
- for(const format of ['text','json','csv'] as const)share.push(api.writeReport(result,{format,language}))
- for(const f of result.findings)share.push(api.explainFinding(f,language))
- share.push(api.formatDistance(result.closest??0,language),api.explainProblem(new api.InputProblem('one').problem,language))}
- for(const plan of plans){
- const a=api.applyPlan(survey,plan.name,o)
- share.push(a.recheck,...a.note.map(f=>new TextDecoder().decode(f.bytes)))
- for(const f of a.files)expect(nearTruth(new TextDecoder().decode(f.bytes).split('\n').filter(x=>x.includes('hidden')).join('\n'),[truth])).toBe(false)}
- expect(nearTruth(share,[truth,open])).toBe(false)
- }
-},30000)
-it('harm-4 changing a supposed original does not supply individual ranges',()=>{
- const {s}=demoSurvey(6)
- const survey=api.openSurvey([fileOf('s.csv','id,species,lat,lon,accuracy,date,observer\n'+Array.from({length:11},(_,i)=>[i,i?'open':'hidden',i?-12.45555:-12.4,i?-118.64444:-118.7,i?30:15500,'2026-01-01T03:0'+(i%10),'A'].join(',')).join('\n'))])
- const outputs=new Set<string>()
- for(let k=0;k<500;k++){
- const file=fileOf('original.csv','id,lat,lon\n'+Array.from({length:11},(_,i)=>[i,i?-12.45555:-12.45+Math.sin(k)*.04,i?-118.64444:-118.65+Math.cos(k)*.04].join(',')).join('\n'))
- const original=api.openOriginal([file],survey)
- const options={original,sensitive:['hidden']}
- if(!k)expect(()=>api.checkSurvey(s,options)).toThrow()
- outputs.add(JSON.stringify(api.checkSurvey(survey,options)))}
- expect(outputs.size).toBe(1)
-})
-it('harm-3 and harm-6 refuse bulk inputs and never promise protection',()=>{
- const f=fileOf('one.csv','a,b\nx,y')
- expect(()=>api.openSurvey([f,{...f,name:'two.csv'}])).toThrow()
- expect(()=>api.openSurvey([{...f,name:'https://example.org/test.csv'}])).toThrow()
- const {s,options}=demoSurvey(1)
- for(const language of ['en','es'] as const)expect(api.writeReport(api.checkSurvey(s,options),{language,format:'text'})).not.toMatch(/\b(safe|secure|anonymous|guarantee|seguro|anónimo|garantiza)\b/i)
-})
+it('107 comparisons and a narrow runtime surface', () => {
+  expect(groups.flatMap((g) => g.checks)).toHaveLength(107);
+  expect(Object.keys(api).sort()).toEqual(
+    'InputProblem applyPlan blurredAgain checkSurvey explainFinding explainProblem formatDistance openOriginal openSurvey planRepairs toSquare version writeReport'
+      .split(' ')
+      .sort(),
+  );
+});
+it('harm-1 reports, notes, handles and plans carry no positions', () => {
+  for (let i = 0; i < 200; i++) {
+    const truth: Point = [-12.45551 - i * 0.000001, -118.64401 + i * 0.000001];
+    const open: Point = [truth[0] + 0.001, truth[1] + 0.002];
+    const file = fileOf(
+      'survey.csv',
+      `id,species,lat,lon,accuracy,remarks\na,hidden,-12.40,-118.72,15500,"geo:${truth.join(',')}"\nb,open,${open.join(',')},25,ordinary`,
+    );
+    const survey = api.openSurvey([file]),
+      o = { sensitive: ['hidden'], level: 0.1 as const, salt: String(i) };
+    const result = api.checkSurvey(survey, o),
+      plans = api.planRepairs(survey, o);
+    const share: unknown[] = [survey, result, plans];
+    for (const language of ['en', 'es'] as const) {
+      for (const format of ['text', 'json', 'csv'] as const)
+        share.push(api.writeReport(result, { format, language }));
+      for (const f of result.findings) share.push(api.explainFinding(f, language));
+      share.push(
+        api.formatDistance(result.closest ?? 0, language),
+        api.explainProblem(new api.InputProblem('one').problem, language),
+      );
+    }
+    for (const plan of plans) {
+      const a = api.applyPlan(survey, plan.name, o);
+      share.push(a.recheck, ...a.note.map((f) => new TextDecoder().decode(f.bytes)));
+      for (const f of a.files)
+        expect(
+          nearTruth(
+            new TextDecoder()
+              .decode(f.bytes)
+              .split('\n')
+              .filter((x) => x.includes('hidden'))
+              .join('\n'),
+            [truth],
+          ),
+        ).toBe(false);
+    }
+    expect(nearTruth(share, [truth, open])).toBe(false);
+  }
+}, 30000);
+it('harm-4 changing a supposed original does not supply individual ranges', () => {
+  const { s } = demoSurvey(6);
+  const survey = api.openSurvey([
+    fileOf(
+      's.csv',
+      'id,species,lat,lon,accuracy,date,observer\n' +
+        Array.from({ length: 11 }, (_, i) =>
+          [
+            i,
+            i ? 'open' : 'hidden',
+            i ? -12.45555 : -12.4,
+            i ? -118.64444 : -118.7,
+            i ? 30 : 15500,
+            '2026-01-01T03:0' + (i % 10),
+            'A',
+          ].join(','),
+        ).join('\n'),
+    ),
+  ]);
+  const outputs = new Set<string>();
+  for (let k = 0; k < 500; k++) {
+    const file = fileOf(
+      'original.csv',
+      'id,lat,lon\n' +
+        Array.from({ length: 11 }, (_, i) =>
+          [
+            i,
+            i ? -12.45555 : -12.45 + Math.sin(k) * 0.04,
+            i ? -118.64444 : -118.65 + Math.cos(k) * 0.04,
+          ].join(','),
+        ).join('\n'),
+    );
+    const original = api.openOriginal([file], survey);
+    const options = { original, sensitive: ['hidden'] };
+    if (!k) expect(() => api.checkSurvey(s, options)).toThrow();
+    outputs.add(JSON.stringify(api.checkSurvey(survey, options)));
+  }
+  expect(outputs.size).toBe(1);
+});
+it('harm-3 and harm-6 refuse bulk inputs and never promise protection', () => {
+  const f = fileOf('one.csv', 'a,b\nx,y');
+  expect(() => api.openSurvey([f, { ...f, name: 'two.csv' }])).toThrow();
+  expect(() => api.openSurvey([{ ...f, name: 'https://example.org/test.csv' }])).toThrow();
+  const { s, options } = demoSurvey(1);
+  for (const language of ['en', 'es'] as const)
+    expect(api.writeReport(api.checkSurvey(s, options), { language, format: 'text' })).not.toMatch(
+      /\b(safe|secure|anonymous|guarantee|seguro|anónimo|garantiza)\b/i,
+    );
+});
