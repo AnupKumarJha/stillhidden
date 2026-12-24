@@ -12,9 +12,9 @@ import { between, med } from './geo.ts';
 import { type Evidence, links } from './links.ts';
 import { label, selection, state, verified } from './read/survey.ts';
 export const rasd = 'http://rs.gbif.org/vocabulary/dwc/rasd/';
-export function examine(survey: Survey, o: CheckOptions) {
+export function examine(survey: Survey, o: CheckOptions, removed=false) {
   const f = state(survey),
-    { hidden, level } = selection(f, o),
+    { hidden, level } = removed?{hidden:[],level:o.level??0.1}:selection(f, o),
     set = new Set(hidden),
     open = f.rows.filter((r) => !set.has(r) && r.p);
   const original = o.original ? verified(survey, o.original, hidden) : null;
@@ -56,6 +56,7 @@ export function examine(survey: Survey, o: CheckOptions) {
   });
   // A guessed "original" can turn individual errors into a ranging oracle.
   // Release a cohort median only, never a distance to an individual input.
+  let cohortMedian: number | undefined;
   if (original) {
     const errors = new Map<number, number>();
     for (const e of evidence) {
@@ -64,7 +65,7 @@ export function examine(survey: Survey, o: CheckOptions) {
         errors.set(e.row.line, Math.min(errors.get(e.row.line) ?? Infinity, between(e.p, p)));
     }
     if (errors.size >= 30 && errors.size === hidden.length)
-      Object.assign(findings[0] ?? {}, { cohortMedian: Number(med([...errors.values()]).toPrecision(2)) });
+      cohortMedian = Number(med([...errors.values()]).toPrecision(2));
   }
   const leaks = findings.filter((x) => x.severity !== 'look');
   const notChecked: Array<CheckResult['notChecked'][number]> = [
@@ -96,6 +97,7 @@ export function examine(survey: Survey, o: CheckOptions) {
     return { number, ran: !whyNot, whyNot, findings: findings.filter((e) => e.detector === number).length };
   });
   const result: CheckResult = {
+    cohortMedian,
     toolVersion: version,
     level,
     sensitiveRows: hidden.length,

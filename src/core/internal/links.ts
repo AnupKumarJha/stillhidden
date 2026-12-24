@@ -61,7 +61,7 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
     let found = cache.get(key);
     if (!found) {
       found = [];
-      const rad = diagonal(a, side) * 0.625;
+      const rad = diagonal(a, side) * 0.5;
       const span = Math.min(180 / side, Math.ceil(1 / Math.cos((a * Math.PI) / 180)));
       if (span > 8 || Math.abs(b) > 180 - side * span)
         found = open.filter((j) => between([a, b], j.p!) <= rad);
