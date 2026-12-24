@@ -1,0 +1,51 @@
+{
+ "centre of the square": {
+  "tested": 6519,
+  "median": 8217.7,
+  "p90": 10492.0,
+  "within100": 0.0,
+  "within1000": 0.0098
+ },
+ "nearest in time, same person, same day": {
+  "tested": 5594,
+  "median": 40.3,
+  "p90": 608.0,
+  "within100": 0.6446,
+  "within1000": 0.9326
+ },
+ "same person, same day": {
+  "tested": 5594,
+  "median": 199.6,
+  "p90": 2116.0,
+  "within100": 0.3877,
+  "within1000": 0.8102
+ },
+ "same day, person withheld": {
+  "tested": 5624,
+  "median": 202.6,
+  "p90": 2207.6,
+  "within100": 0.3846,
+  "within1000": 0.8042
+ },
+ "same person, same 30 days": {
+  "tested": 6250,
+  "median": 424.1,
+  "p90": 5623.0,
+  "within100": 0.2949,
+  "within1000": 0.6317
+ },
+ "same 30 days, person withheld": {
+  "tested": 6316,
+  "median": 497.6,
+  "p90": 5947.9,
+  "within100": 0.2739,
+  "within1000": 0.6064
+ },
+ "no link, middle of the open records in the square": {
+  "tested": 6513,
+  "median": 859.1,
+  "p90": 6968.5,
+  "within100": 0.2119,
+  "within1000": 0.5222
+ }
+}

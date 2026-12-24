@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it.
+title: Still Hidden
+abstract: You blurred the rare animals before publishing the survey. Check whether somebody can still find them.
+type: software
+authors:
+  - given-names: Anup Kumar
+    family-names: Jha
+license: Apache-2.0
+version: 0.1.0
+date-released: 2026-12-24
+repository-code: https://github.com/AnupKumarJha/stillhidden

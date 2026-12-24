@@ -1,0 +1,9 @@
+# Data register
+All inputs assembled 24 December 2026. See [SHA256SUMS](SHA256SUMS) for file-level SHA-256.
+Original fixtures and derived tables are CC BY 4.0, Anup Kumar Jha.
+
+* [Camtrap DP example](https://github.com/tdwg/camtrap-dp/tree/main/example), CC0 data, no photographs redistributed. Run `python3 -I scripts/trim-camtrap.py PATH_TO_EXAMPLE` to recreate camtrap/. Retained tabular resources and minimal descriptor, removed human and vehicle observations, unused media, comments, credits and file directories, substituted observer labels. Already coarsened deployments retained.
+* [iNaturalist Research-grade Observations](https://doi.org/10.15468/ab3s5x), accessed via GBIF.org, CC0 records. frozen/common-species.csv contains Least Concern observations from 2024 with uncertainty up to 100 m. Each 20 km square was independently turned or reflected. Coordinates are metres from a local corner, rounded to 5 m. Days start at the first record per square and minutes at the first record of each day. Observers and species replaced by numbers. No absolute positions, dates, countries or names. Recompute expected JSON with `python3 -I research/holdout.py data/frozen/common-species.csv`.
+* crosscheck/ contains generated pairs and independent reference calculations using [GeographicLib 2.1](https://geographiclib.sourceforge.io/), [pyproj 3.8.0 and PROJ 9.8.1](https://proj.org/) and [mgrs](https://pypi.org/project/mgrs/). No third-party software copied.
+* demo/ contains invented records. photos/ contains synthetic JPEGs with planted tags and damage. The fixed-square means in src/core/averaging-table.ts come from 400,000 simulated draws with seed 20261224. These are original data.
+* [Draft RASD terms and schema](https://github.com/tdwg/sensitive-species-extension/tree/cfbce82254ab/Vocabularies) are CC0. Individual published test values are attributed in the Proof register.

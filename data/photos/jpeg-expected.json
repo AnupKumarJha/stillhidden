@@ -1,0 +1,74 @@
+{
+ "dms-south-west.jpg": {
+  "lat": -12.4555,
+  "lon": -118.644,
+  "error": 90,
+  "time": "2026-03-14T04:12:00-08:00",
+  "orientation": null
+ },
+ "minutes-hundredths.jpg": {
+  "lat": 12.4555,
+  "lon": 118.644,
+  "error": null,
+  "time": null,
+  "orientation": null
+ },
+ "orientation-only.jpg": {
+  "lat": null,
+  "lon": null,
+  "error": null,
+  "time": null,
+  "orientation": 6
+ },
+ "gps-and-orientation.jpg": {
+  "lat": -12.4555,
+  "lon": -118.644,
+  "error": null,
+  "time": null,
+  "orientation": 8
+ },
+ "no-metadata.jpg": {
+  "lat": null,
+  "lon": null,
+  "error": null,
+  "time": null,
+  "orientation": null
+ },
+ "no-fix-zero-denominator.jpg": {
+  "lat": null,
+  "lon": null,
+  "error": null,
+  "time": null,
+  "orientation": null
+ },
+ "xmp-only.jpg": {
+  "lat": -12.4555,
+  "lon": -118.644,
+  "error": null,
+  "time": null,
+  "orientation": null
+ },
+ "truncated.jpg": {
+  "lat": null,
+  "lon": null,
+  "error": null,
+  "time": null,
+  "orientation": null,
+  "note": "cut inside the metadata: must report unreadable, not crash"
+ },
+ "trailer-with-position.jpg": {
+  "lat": -12.4555,
+  "lon": -118.644,
+  "error": 90,
+  "time": null,
+  "orientation": null,
+  "note": "position sits in a second JPEG after the first end marker"
+ },
+ "little-endian.jpg": {
+  "lat": -12.4555,
+  "lon": -118.644,
+  "error": null,
+  "time": null,
+  "orientation": null
+ }
+}
