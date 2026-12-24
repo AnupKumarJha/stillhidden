@@ -1,6 +1,7 @@
 import { checkSurvey } from '../core/internal/check.ts';
 import { openSurvey } from '../core/internal/read/survey.ts';
 import { csv, fileOf } from '../core/internal/read/table.ts';
+import { required } from '../core/internal/required.ts';
 export function rng(seed: number) {
   let s = seed;
   return () => {
@@ -38,9 +39,9 @@ export function plant(field: string) {
         String(site + 4).padStart(2, '0') +
         ':' +
         String(10 + (i % 4));
-    else if (field in text) v = hidden ? text[field]! : '';
-    else if (field === 'geodeticDatum') v = 'local grid, camp ' + (site + 3);
-    else if (!field.includes('Elevation')) v = 'small ridge ' + String.fromCharCode(65 + site);
+    else if (field in text) v = hidden ? required(text[field]) : '';
+    else if (field === 'geodeticDatum') v = `local grid, camp ${site + 3}`;
+    else if (!field.includes('Elevation')) v = `small ridge ${String.fromCharCode(65 + site)}`;
     rows.push([hidden ? 'hidden' : 'open', a, b, ...(axis ? [] : [v])]);
   }
   const s = openSurvey([fileOf('planted.csv', csv(rows))]);
@@ -63,7 +64,7 @@ export function planted(seed: number, keep: string, days = 40) {
     sites = Array.from({ length: 60 }, (_, k) => ({
       lat: 10 + random() * 0.5,
       lon: 40 + random() * 0.5,
-      station: 'S' + String.fromCharCode(65 + (k % 26)) + String.fromCharCode(65 + Math.floor(k / 26)),
+      station: `S${String.fromCharCode(65 + (k % 26))}${String.fromCharCode(65 + Math.floor(k / 26))}`,
     }));
   const header = [
     'species',
@@ -87,7 +88,7 @@ export function planted(seed: number, keep: string, days = 40) {
   for (let day = 0; day < days; day++)
     for (let team = 0; team < 5; team++) {
       if (random() < 0.3) continue;
-      const site = sites[Math.floor(random() * sites.length)]!;
+      const site = required(sites[Math.floor(random() * sites.length)]);
       let { lat, lon } = site,
         t = (day * 3 + team * 37) * 1440 + 360 + Math.floor(random() * 120);
       const n = 6 + Math.floor(random() * 14);
@@ -96,19 +97,19 @@ export function planted(seed: number, keep: string, days = 40) {
         lon += (random() - 0.5) * 0.0016;
         t += 1 + Math.floor(random() * 12);
         const h = random() < 0.04,
-          id = Math.floor(random() * 1e14).toString(36) + 'x';
+          id = `${Math.floor(random() * 1e14).toString(36)}x`;
         const date = new Date(Date.UTC(2024, 0, 1) + t * 60000).toISOString();
         const s = site.station;
         const fields = [
           s,
-          'E' + day + '-' + team,
-          'G' + Math.floor(day / 5) + '-' + team,
+          `E${day}-${team}`,
+          `G${Math.floor(day / 5)}-${team}`,
           s,
           s,
           s,
           String(++index),
-          'IMG_' + index + '.jpg',
-          'P' + team,
+          `IMG_${index}.jpg`,
+          `P${team}`,
           date,
         ];
         const cells = fields.map((v, i) =>

@@ -1,4 +1,4 @@
-const { openSurvey, checkSurvey } = await import(process.cwd() + '/lib/index.js');
+const { openSurvey, checkSurvey } = await import(`${process.cwd()}/lib/index.js`);
 for (const n of [20000, 200000]) {
   const a = ['id,species,lat,lon,accuracy,locationID,eventDate,observer'];
   for (let i = 0; i < n; i++) {
@@ -12,9 +12,9 @@ for (const n of [20000, 200000]) {
         (lat + (i % 25 ? (i % 20) * 0.0001 : 0)).toFixed(6),
         lon.toFixed(6),
         i % 25 ? 10 : 7850,
-        'station' + station,
+        `station${station}`,
         new Date(1.7e12 + i * 60000).toISOString(),
-        'team' + (station % 6),
+        `team${station % 6}`,
       ].join(','),
     );
   }

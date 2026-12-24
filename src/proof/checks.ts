@@ -1,5 +1,6 @@
 import { limit, means } from '../core/averaging-table.ts';
 import { blurredAgain } from '../core/internal/geo.ts';
+import { required } from '../core/internal/required.ts';
 import { common } from './frozen.ts';
 import type { Group } from './harness.ts';
 import { fixed, formats, own, photo } from './outputs.ts';
@@ -45,7 +46,7 @@ function add(
   run: () => number | string | boolean,
   knownDifference?: string,
 ) {
-  groups.at(-1)!.checks.push({
+  required(groups.at(-1)).checks.push({
     id,
     claim,
     source: { url: sources[key], title: key, where },
@@ -308,7 +309,7 @@ add(
   0.521405,
   0.001,
   '0.001: 400,000 draws give a standard error of 0.0004',
-  () => means[0]!,
+  () => required(means[0]),
 );
 add(
   'avg-06',

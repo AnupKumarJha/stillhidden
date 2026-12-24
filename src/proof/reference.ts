@@ -2,6 +2,7 @@ import { axis, scan } from '../core/internal/coordinates.ts';
 import { diagonal, dist, levels, type Point, toSquare } from '../core/internal/geo.ts';
 import { distanceError, heading, offset } from '../core/internal/locality.ts';
 import { BAND, fromMgrs, toUtm } from '../core/internal/projection.ts';
+import { required } from '../core/internal/required.ts';
 import cross from './data/crosscheck.ts';
 import { rng } from './plant.ts';
 export function geo(i: number) {
@@ -44,8 +45,11 @@ export function geo(i: number) {
             string,
             string,
           ];
-          const m = /^(\d+)(\w)(\w\w)(\d+)$/.exec(g)!;
-          const p = i === 16 ? ([+a, +b] as Point) : fromMgrs(+z, m[2]!, m[3]!, m[4]!)!.p;
+          const m = required(/^(\d+)(\w)(\w\w)(\d+)$/.exec(g));
+          const p =
+            i === 16
+              ? ([+a, +b] as Point)
+              : required(fromMgrs(+z, required(m[2]), required(m[3]), required(m[4]))).p;
           const u = toUtm(...p, +z);
           return Math.hypot(u.e - +e, u.n - +n);
         }),
@@ -62,20 +66,23 @@ export function geo(i: number) {
         }),
     );
   const u = toUtm(51.500721, -0.12443);
-  return i === 19 ? u.e : u.zone + BAND[Math.floor((51.500721 + 80) / 8)]!;
+  return i === 19 ? u.e : u.zone + required(BAND[Math.floor((51.500721 + 80) / 8)]);
 }
 export function blur(i: number) {
   if (!i) return levels.join(', ');
   if (i <= 6) {
-    const [a, b, rule] = [
-      [-35.12345, 146.6789, -1],
-      [-37.046409, 146.239014, 1],
-      [-18.406655, 146.2541, 2],
-      [-42.067518, 145.278568, 3],
-      [-35.29187, 149.100137, 0],
-      [-35.276771, 149.112539, 1],
-    ][i - 1]! as [number, number, number];
-    const p = rule < 0 ? ['', ''] : rule ? Object.values(toSquare(a, b, levels[rule]!)).slice(0, 2) : [a, b];
+    const [a, b, rule] = required(
+      [
+        [-35.12345, 146.6789, -1],
+        [-37.046409, 146.239014, 1],
+        [-18.406655, 146.2541, 2],
+        [-42.067518, 145.278568, 3],
+        [-35.29187, 149.100137, 0],
+        [-35.276771, 149.112539, 1],
+      ][i - 1],
+    ) as [number, number, number];
+    const p =
+      rule < 0 ? ['', ''] : rule ? Object.values(toSquare(a, b, required(levels[rule]))).slice(0, 2) : [a, b];
     return p.join(', ');
   }
   if (i === 7) return (dist(-0.1, 0, 0.1, 0) * dist(0, 0, 0, 0.2)) / 1e6;
@@ -115,18 +122,18 @@ const harmless = [
 export function written(i: number, t: string) {
   if (i === 2) return axis(t).toFixed(4);
   if (i < 12) {
-    const p = scan(t)[0]!,
+    const p = required(scan(t)[0]),
       n = [3, 4, 10].includes(i) ? 3 : 4;
     return [p.lat.toFixed(n), p.lon.toFixed(i === 4 ? 2 : n)].join(', ');
   }
   if (i === 12) return harmless.flatMap(scan).length;
   if (i === 13) return ['N', 'NE', 'NNE'].map(heading).join(', ');
   if (i === 14) return 2 * 10 * Math.sin((heading('NE') * Math.PI) / 360);
-  if (i === 15) return offset('8 km E and 6 km N')!.half / 1000;
+  if (i === 15) return required(offset('8 km E and 6 km N')).half / 1000;
   if (i === 16)
     return [10.1, 10.25, 10.5, 10.6, 10.75, 10, 15, 30, 33, 100, 140, 200, 1000, 2000].filter(
       (n, k) => distanceError(n) === [0.05, 0.125, 0.25, 0.05, 0.125, 0.5, 0.5, 0.5, 0.5, 5, 5, 5, 50, 50][k],
     ).length;
-  const p = offset(t)!;
-  return p.d / 1000 + ' km, ' + p.dir;
+  const p = required(offset(t));
+  return `${p.d / 1000} km, ${p.dir}`;
 }

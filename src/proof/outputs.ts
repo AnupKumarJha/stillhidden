@@ -6,6 +6,7 @@ import { jpeg } from '../core/internal/read/jpeg.ts';
 import { get, state } from '../core/internal/read/survey.ts';
 import { fileOf, parse } from '../core/internal/read/table.ts';
 import { hash } from '../core/internal/repair.ts';
+import { required } from '../core/internal/required.ts';
 import cam from './data/camtrap.ts';
 import photos from './data/photos.ts';
 import { demoSurvey } from './demo.ts';
@@ -16,7 +17,7 @@ const files = Object.entries(photos)
   .map(([name, b]) => ({ name, bytes: Uint8Array.from(atob(b), (c) => c.charCodeAt(0)) }));
 export function photo(i: number, n: string) {
   const p = jpeg(files.find((f) => f.name === n)?.bytes ?? new Uint8Array());
-  if (i === 2) return p.error!;
+  if (i === 2) return required(p.error);
   if (i === 3 || i === 5) return !!p.point;
   if (i === 7) return !!p.unreadable;
   if (i === 8)
@@ -29,7 +30,7 @@ export function photo(i: number, n: string) {
       .filter((f) => f.name !== 'truncated.jpg')
       .every((f) => {
         const a = jpeg(f.bytes),
-          b = jpeg(a.clean!);
+          b = jpeg(required(a.clean));
         const image = (x: Uint8Array) =>
           x.slice(
             x.findIndex((c, i) => c === 255 && x[i + 1] === 218),
@@ -40,16 +41,18 @@ export function photo(i: number, n: string) {
         return (
           b.orientation === turn &&
           image(f.bytes).length > 0 &&
-          String(image(f.bytes)) === String(image(a.clean!))
+          String(image(f.bytes)) === String(image(required(a.clean)))
         );
       });
-  return p.point!.map((v) => v.toFixed(4)).join(', ');
+  return required(p.point)
+    .map((v) => v.toFixed(4))
+    .join(', ');
 }
 export function formats(i: number) {
   const xml =
     '<archive><core><files><location>x.csv</location></files><id index="0"/><field term="scientificName" default="Invented"/></core></archive>';
   if (!i) {
-    const m = metadata(xml)[0]!;
+    const m = required(metadata(xml)[0]);
     return [m.sep, JSON.stringify(m.line).slice(1, -1), m.quote, m.enc, m.skip].join('|');
   }
   if (i === 1) return openSurvey([fileOf('meta.xml', xml), fileOf('x.csv', 'a\nb')]).species[0]?.rows ?? 0;
@@ -66,17 +69,17 @@ export function formats(i: number) {
         'treatment/withholdAttributes',
         'treatment/generaliseLocality',
         'treatment/withholdRecords',
-      ].map((term) => 'http://rs.gbif.org/vocabulary/dwc/rasd/' + term),
+      ].map((term) => `http://rs.gbif.org/vocabulary/dwc/rasd/${term}`),
     );
     const log = new Map((Object.keys(types) as Change[]).map((change) => [change, new Set(['a'])] as const));
-    const records = parse(new TextDecoder().decode(note(log)[0]!.bytes), ',').slice(1);
+    const records = parse(new TextDecoder().decode(required(note(log)[0]).bytes), ',').slice(1);
     const emitted = records.flatMap((row) => [row[4], row[8]]);
     const { survey } = planted(101, 'all', 6);
     for (const f of checkSurvey(survey, { sensitive: ['hidden'], level: 0.1 }).findings)
       if (f.leakType) emitted.push(f.leakType.iri);
     return emitted.filter((k) => !k || !terms.has(k)).length;
   }
-  if (i === 3) return new TextDecoder().decode(note(new Map())[0]!.bytes).trim();
+  if (i === 3) return new TextDecoder().decode(required(note(new Map())[0]).bytes).trim();
   if (i === 4) return hash('abc');
   const s = openSurvey(Object.entries(cam).map(([n, t]) => fileOf(n, t))),
     f = state(s),
@@ -93,7 +96,7 @@ export function formats(i: number) {
   return (
     (next.species.find((x) => x.name === species)?.rows ?? 0) +
     ' / ' +
-    new TextDecoder().decode(output.note[0]!.bytes).match(/(\d+) records/)?.[1]
+    new TextDecoder().decode(required(output.note[0]).bytes).match(/(\d+) records/)?.[1]
   );
 }
 export function fixed() {
@@ -125,15 +128,19 @@ export function own(i: number) {
         const a = applyPlan(survey, 'links', o);
         if (i === 2)
           count += a.recheck.findings.filter((f) => f.detector === 2 && f.severity !== 'look').length;
-        else if (String(a.files[0]!.bytes) !== String(applyPlan(survey, 'links', o).files[0]!.bytes)) count++;
+        else if (
+          String(required(a.files[0]).bytes) !==
+          String(required(applyPlan(survey, 'links', o).files[0]).bytes)
+        )
+          count++;
       }
     }
-    return i === 1 ? (count === 0 ? 'all' : count + ' missed') : i === 3 ? count === 0 : count;
+    return i === 1 ? (count === 0 ? 'all' : `${count} missed`) : i === 3 ? count === 0 : count;
   }
   const { s, options } = demoSurvey(15);
   if (i === 4) {
     const r = checkSurvey(s, options);
-    return r.findings.find((f) => f.within === r.closest)!.row + ' / ' + r.closest;
+    return `${required(r.findings.find((f) => f.within === r.closest)).row} / ${r.closest}`;
   }
   if (i === 5) return applyPlan(s, 'links', options).recheck.outcome;
   const r = checkSurvey(s, { ...options, original: undefined });

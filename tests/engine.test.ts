@@ -15,6 +15,7 @@ import { stamp } from '../src/core/internal/read/date.ts';
 import { jpeg } from '../src/core/internal/read/jpeg.ts';
 import { state } from '../src/core/internal/read/survey.ts';
 import { fileOf, parse } from '../src/core/internal/read/table.ts';
+import { required } from '../src/core/internal/required.ts';
 import cam from '../src/proof/data/camtrap.ts';
 import photos from '../src/proof/data/photos.ts';
 import { illustrate } from '../src/proof/demo.ts';
@@ -23,7 +24,7 @@ const table = (s: string) => openSurvey([fileOf('input.csv', s)]);
 const o = { sensitive: ['hidden'], level: 0.1 as const, salt: 'example' };
 describe('records', () => {
   for (const sep of [';', ',', '\t', '|'])
-    it('quoted line and doubled quote ' + sep, () => {
+    it(`quoted line and doubled quote ${sep}`, () => {
       const t = table(
         '\ufeffsep=' +
           sep +
@@ -42,7 +43,7 @@ describe('records', () => {
       expect(t.rows).toBe(2);
       expect(t.columns[2]?.name).toBe('note (2)');
       expect(t.problems[0]?.code).toBe('width');
-      expect(state(t).rows[0]!.cells[1]).toBe('one\r\ntwo"!');
+      expect(required(state(t).rows[0]).cells[1]).toBe('one\r\ntwo"!');
     });
   it('other bytes', () => {
     for (const le of [true, false]) {
@@ -80,7 +81,7 @@ describe('records', () => {
     expect(stamp('2026-02-29').precision).toBe('withheld');
   });
   it('no unbounded input', () => {
-    expect(() => table('x,y\n' + '2,3\n'.repeat(200001))).toThrow();
+    expect(() => table(`x,y\n${'2,3\n'.repeat(200001)}`)).toThrow();
     expect(() => openSurvey([fileOf('../x.csv', 'a,b\nc,d')])).toThrow();
     expect(() =>
       openSurvey([{ name: 'a.zip', bytes: zip([fileOf('x.csv', 'a'.repeat(500000))]) }]),
@@ -104,11 +105,11 @@ describe('records', () => {
     const options = { ...o, sensitive: ['Mustela putorius'] };
     const a = applyPlan(s, 'leave-out', options);
     const [t, d, m] = state(openSurvey(a.files)).tables;
-    const deps = new Set(d!.rows.map((r) => r[0])),
-      media = new Set(m!.rows.map((r) => r[0]));
-    expect(t!.rows.every((r) => deps.has(r[1]) && (!r[2] || media.has(r[2])))).toBe(true);
+    const deps = new Set(required(d).rows.map((r) => r[0])),
+      media = new Set(required(m).rows.map((r) => r[0]));
+    expect(required(t).rows.every((r) => deps.has(r[1]) && (!r[2] || media.has(r[2])))).toBe(true);
     for (const file of a.note)
-      expect(parse(new TextDecoder().decode(file.bytes), ',')[0]!.length).toBeGreaterThan(1);
+      expect(required(parse(new TextDecoder().decode(file.bytes), ',')[0]).length).toBeGreaterThan(1);
   });
 });
 it('inverse and distance invariants', () => {
@@ -164,12 +165,12 @@ it('minimal edits, stable second pass, reparse', () => {
   expect(plans.every((p) => p.passes <= 10)).toBe(true);
 });
 for (let k = 0; k < 16; k++)
-  it('invented combination ' + k, () => {
+  it(`invented combination ${k}`, () => {
     const band =
       k & 8 ? [80, 100] : k & 4 ? [250, 400] : k & 2 ? [1000, 1500] : k & 1 ? [4500, 6500] : [9000, 11000];
     const { distance } = illustrate(k);
-    expect(distance).toBeGreaterThanOrEqual(band[0]!);
-    expect(distance).toBeLessThanOrEqual(band[1]!);
+    expect(distance).toBeGreaterThanOrEqual(required(band[0]));
+    expect(distance).toBeLessThanOrEqual(required(band[1]));
   });
 it('repaired demo returns to original blur', () =>
   expect(illustrate(15, true).distance).toBe(illustrate(0).distance));
@@ -193,7 +194,7 @@ describe('link and blur boundaries', () => {
       ['open', i === 9 ? 'other' : 'common', -12.4 - i / 10000, -118.7, 20].join(','),
     );
     const s = table(
-      'species,locationID,lat,lon,accuracy\nhidden,common,-12.4,-118.7,15000\n' + rows.join('\n'),
+      `species,locationID,lat,lon,accuracy\nhidden,common,-12.4,-118.7,15000\n${rows.join('\n')}`,
     );
     expect(checkSurvey(s, o).findings.some((x) => x.reason === 'equal')).toBe(false);
   });
@@ -201,16 +202,16 @@ describe('link and blur boundaries', () => {
     const rows = Array.from({ length: 20 }, (_, i) =>
       ['open', i % 2 ? -12.445 : -12.355, -118.7, 20].join(','),
     );
-    const s = table('species,lat,lon,accuracy\nhidden,-12.4,-118.7,8000\n' + rows.join('\n'));
+    const s = table(`species,lat,lon,accuracy\nhidden,-12.4,-118.7,8000\n${rows.join('\n')}`);
     expect(checkSurvey(s, o).findings.some((x) => x.reason === 'surroundings')).toBe(false);
   });
   it('flags a single missing number, but ignores a complete series', () => {
     for (const gap of [true, false]) {
       const rows = Array.from({ length: 9 }, (_, i) =>
-        ['open', 'AA' + (gap && i > 3 ? i + 1 : i), -12.4 - i / 10000, -118.7, 20].join(','),
+        ['open', `AA${gap && i > 3 ? i + 1 : i}`, -12.4 - i / 10000, -118.7, 20].join(','),
       );
       const s = table(
-        'species,recordNumber,lat,lon,accuracy\nhidden,other,-12.4,-118.7,8000\n' + rows.join('\n'),
+        `species,recordNumber,lat,lon,accuracy\nhidden,other,-12.4,-118.7,8000\n${rows.join('\n')}`,
       );
       expect(checkSurvey(s, o).findings.some((x) => x.reason === 'gap')).toBe(gap);
     }

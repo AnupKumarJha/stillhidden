@@ -3,6 +3,7 @@ import * as api from '../src/core/index.ts';
 import { scan } from '../src/core/internal/coordinates.ts';
 import { between, type Point } from '../src/core/internal/geo.ts';
 import { fileOf } from '../src/core/internal/read/table.ts';
+import { required } from '../src/core/internal/required.ts';
 import { groups } from '../src/proof/checks.ts';
 import { demoSurvey } from '../src/proof/demo.ts';
 
@@ -77,7 +78,7 @@ it('harm-4 changing a supposed original does not supply individual ranges', () =
             i ? -12.45555 : -12.4,
             i ? -118.64444 : -118.7,
             i ? 30 : 15500,
-            '2026-01-01T03:0' + (i % 10),
+            `2026-01-01T03:0${i % 10}`,
             'A',
           ].join(','),
         ).join('\n'),
@@ -126,7 +127,7 @@ it('redacts headers and normalized digits without losing the rest of the note', 
     expect(result.findings.filter((f) => f.reason === 'written')).toHaveLength(2);
     expect(JSON.stringify(result)).not.toContain('12.45551');
     const a = api.applyPlan(s, 'links', opts);
-    const text = new TextDecoder().decode(a.files[0]!.bytes);
+    const text = new TextDecoder().decode(required(a.files[0]).bytes);
     expect(text).toContain('start [position withheld] end');
     expect(text).not.toContain('12.45551');
     expect(a.recheck.outcome).toBe('no-leak-found');
@@ -143,7 +144,7 @@ it('no inferred centroid goes into the repaired files', () => {
   expect(api.checkSurvey(s, opts).findings.some((f) => f.reason === 'repeat')).toBe(true);
   for (const plan of api.planRepairs(s, opts)) {
     const result = api.applyPlan(s, plan.name, opts);
-    expect(new TextDecoder().decode(result.files[0]!.bytes)).not.toMatch(/-12\.42|-118\.71/);
+    expect(new TextDecoder().decode(required(result.files[0]).bytes)).not.toMatch(/-12\.42|-118\.71/);
   }
 });
 it('checks an enclosing photo folder even when the image itself is clean', async () => {

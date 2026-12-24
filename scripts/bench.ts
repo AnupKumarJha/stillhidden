@@ -3,6 +3,7 @@ import { applyPlan } from '../src/core/index.ts';
 import { examine } from '../src/core/internal/check.ts';
 import { value } from '../src/core/internal/detect.ts';
 import { between, typical } from '../src/core/internal/geo.ts';
+import { required } from '../src/core/internal/required.ts';
 import { planted } from '../src/proof/plant.ts';
 
 const rows = [],
@@ -34,7 +35,7 @@ for (const field of [
     const { hidden, evidence, f } = examine(survey, { sensitive: ['hidden'], level: 0.1 });
     total += hidden.length;
     for (const row of hidden) {
-      const p = truth.get(value(f, row, 'occurrenceID'))!,
+      const p = required(truth.get(value(f, row, 'occurrenceID'))),
         threshold = typical(p[0], 0.1);
       const links = evidence.filter((e) => e.row === row && e.severity !== 'look' && e.p);
       const area = links.find((e) => e.reason === 'surroundings');
@@ -42,12 +43,12 @@ for (const field of [
         surroundings++;
         if (between(area.p, p) > threshold) wrong++;
       }
-      const best = links.filter((e) => e.d === 2).sort((a, b) => a.w! - b.w!)[0];
+      const best = links.filter((e) => e.d === 2).sort((a, b) => required(a.w) - required(b.w))[0];
       if (!best?.p) continue;
       hits++;
       const d = between(best.p, p);
-      if (d <= best.w!) half++;
-      if (d <= best.nine!) nine++;
+      if (d <= required(best.w)) half++;
+      if (d <= required(best.nine)) nine++;
       if (d > threshold) missed++;
     }
   }
@@ -61,4 +62,4 @@ for (let n = 1; n <= 12; n++) {
     repair.push({ seed: n * 101, name, remaining: recheck.rowsWithLeaks, closest: recheck.closest });
   }
 }
-writeFileSync('docs/benchmark.json', JSON.stringify({ rows, repair }, null, 2) + '\n');
+writeFileSync('docs/benchmark.json', `${JSON.stringify({ rows, repair }, null, 2)}\n`);

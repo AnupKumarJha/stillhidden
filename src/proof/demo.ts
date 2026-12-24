@@ -3,6 +3,7 @@ import { between, type Point } from '../core/internal/geo.ts';
 import { openOriginal, openSurvey, state, verified } from '../core/internal/read/survey.ts';
 import { fileOf } from '../core/internal/read/table.ts';
 import { applyPlan } from '../core/internal/repair.ts';
+import { required } from '../core/internal/required.ts';
 import demo from './data/demo.ts';
 export const sensitive = ['Lucernictis ficta'];
 const first = demo['survey-first-copy.csv'],
@@ -15,10 +16,10 @@ const photo = JSON.parse(demo['photo-position.json']) as {
 };
 export function demoSurvey(flags: number) {
   const lines = first.trimEnd().split('\n'),
-    a = lines[29]!.split(','),
-    b = second.split('\n')[29]!.split(',');
+    a = required(lines[29]).split(','),
+    b = required(second.split('\n')[29]).split(',');
   for (const i of [1, 2, 3, 6, 7, 9])
-    if (flags & ([6, 7].includes(i) ? 1 : i === 3 ? 4 : i === 9 ? 8 : 2)) a[i] = b[i]!;
+    if (flags & ([6, 7].includes(i) ? 1 : i === 3 ? 4 : i === 9 ? 8 : 2)) a[i] = required(b[i]);
   lines[29] = a.join(',');
   const s = openSurvey([fileOf('survey.csv', lines.join('\n'))]);
   if (flags & 8) state(s).pictures.set(photo.file, { point: [photo.lat, photo.lon], error: photo.error });
@@ -34,9 +35,9 @@ export function demoSurvey(flags: number) {
 export function illustrate(flags: number, fix = false) {
   const { s, options } = demoSurvey(fix ? 15 : flags);
   const { hidden, evidence } = examine(s, options),
-    r = hidden[0]!,
-    truth = verified(s, options.original, hidden).get(r)!;
-  let distance = between(truth, r.p!),
+    r = required(hidden[0]),
+    truth = required(verified(s, options.original, hidden).get(r));
+  let distance = between(truth, required(r.p)),
     clue = 0;
   for (const e of evidence) {
     if (!e.p || e.severity === 'look') continue;
@@ -49,7 +50,7 @@ export function illustrate(flags: number, fix = false) {
   if (fix) {
     const output = applyPlan(s, 'links', options);
     const clean = state(openSurvey(output.files)),
-      row = clean.rows.find((j) => j.species === sensitive[0])!;
+      row = required(clean.rows.find((j) => j.species === sensitive[0]));
     distance = between(truth, row.p as Point);
     clue = 0;
   }

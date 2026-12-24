@@ -16,6 +16,7 @@ import {
   planRepairs,
   writeReport,
 } from '../core/index.ts';
+import { required } from '../core/internal/required.ts';
 import { groups } from '../proof/checks.ts';
 import { runAll, summarise } from '../proof/harness.ts';
 
@@ -127,7 +128,7 @@ async function main() {
     if (!v.out) throw new InputProblem('option');
     const plan =
       !v.plan || v.plan === 'recommended'
-        ? planRepairs(survey, o).find((p) => p.recommended)!.name
+        ? required(planRepairs(survey, o).find((p) => p.recommended)).name
         : (v.plan as PlanName);
     const output = applyPlan(survey, plan, o);
     const dir = local(v.out);
