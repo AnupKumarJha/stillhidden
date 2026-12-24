@@ -86,6 +86,7 @@ export function parse(t: string, sep: string, limit = 200002, quote = '"') {
   return rows;
 }
 export type Meta = {
+  line: string;
   sep: string;
   enc: string;
   quote: string;
@@ -168,7 +169,7 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
   }
   return { name: file.name, sep, headers, keys, rows, encoding, meta, skip };
 }
-export function csv(rows: string[][], sep = ',', q = '"') {
+export function csv(rows: string[][], sep = ',', q = '"', line = '\r\n') {
   return (
     rows
       .map((r) =>
@@ -178,7 +179,7 @@ export function csv(rows: string[][], sep = ',', q = '"') {
           )
           .join(sep),
       )
-      .join('\r\n') + '\r\n'
+      .join(line) + line
   );
 }
 export const fileOf = (name: string, text: string): InputFile => ({
@@ -189,7 +190,7 @@ export function serialize(t: Table): InputFile {
   const rows = t.meta
     ? [...t.skip, ...t.rows.map((r) => r.slice(0, r.length - Object.keys(t.meta!.defaults).length))]
     : [t.headers, ...t.rows];
-  const text = csv(rows, t.sep, t.meta?.quote);
+  const text = csv(rows, t.sep, t.meta?.quote, t.meta?.line);
   if (t.encoding.startsWith('utf-16')) {
     const le = t.encoding.endsWith('le'),
       bytes = new Uint8Array(text.length * 2 + 2),

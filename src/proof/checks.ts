@@ -183,14 +183,38 @@ add(
 );
 groups.push({ id: 'blur', title: 'Rules for blurring', about: 'Rules for blurring', checks: [] });
 add('blur-01', 'The four levels', 'CH', 'CH Table 7', '1, 0.1, 0.01, 0.001', 0, 'exact', () => blur(0));
-add('blur-02', 'Withheld means empty', 'ALA', 'ALA', ', ', 0, 'exact', () => blur(1));
-add('blur-03', '10 km rule', 'ALA', 'ALA', '-37.0, 146.2', 0, 'exact text', () => blur(2));
-add('blur-04', '1 km rule', 'ALA', 'ALA', '-18.41, 146.25', 0, 'exact text', () => blur(3));
-add('blur-05', '100 m rule', 'ALA', 'ALA', '-42.068, 145.279', 0, 'exact text', () => blur(4));
-add('blur-06', 'No rule leaves the place alone', 'ALA', 'ALA', '-35.29187, 149.100137', 0, 'exact text', () =>
-  blur(5),
+add('blur-02', 'Withheld means empty', 'ALA', 'GeneralisedLocationTest.java', ', ', 0, 'exact', () =>
+  blur(1),
 );
-add('blur-07', '10 km rule, second test file', 'ALA', 'ALA', '-35.3, 149.1', 0, 'exact text', () => blur(6));
+add('blur-03', '10 km rule', 'ALA', 'GeneralisedLocationTest.java', '-37.0, 146.2', 0, 'exact text', () =>
+  blur(2),
+);
+add('blur-04', '1 km rule', 'ALA', 'GeneralisedLocationTest.java', '-18.41, 146.25', 0, 'exact text', () =>
+  blur(3),
+);
+add('blur-05', '100 m rule', 'ALA', 'GeneralisedLocationTest.java', '-42.068, 145.279', 0, 'exact text', () =>
+  blur(4),
+);
+add(
+  'blur-06',
+  'No rule leaves the place alone',
+  'ALA',
+  'GeneralisedLocationTest.java',
+  '-35.29187, 149.100137',
+  0,
+  'exact text',
+  () => blur(5),
+);
+add(
+  'blur-07',
+  '10 km rule, second test file',
+  'ALA',
+  'GeneraliseTest.java',
+  '-35.3, 149.1',
+  0,
+  'exact text',
+  () => blur(6),
+);
 add(
   'blur-08',
   "iNaturalist's square covers about 500 km\u00b2",
@@ -205,7 +229,7 @@ add(
   'blur-09',
   'Its typical distance in Korea',
   'OBS',
-  'OBS',
+  'n = 65, SD 5.0 km',
   10.3,
   1.24,
   '1.24 km: two standard errors of the published mean',
@@ -215,7 +239,7 @@ add(
   'blur-10',
   'Second species',
   'OBS',
-  'OBS',
+  'n = 75, SD 5.9 km',
   13.0,
   1.36,
   '1.36 km, same.',
@@ -226,7 +250,7 @@ add(
   'blur-11',
   'Third species',
   'OBS',
-  'OBS',
+  'n = 172, SD 5.3 km',
   12.5,
   0.81,
   '0.81 km, same.',
@@ -856,10 +880,10 @@ add(
 );
 add(
   'own-02',
-  'Hidden rows missed after a station number is planted',
+  'A planted station number is found by some detector in every hidden row',
   'REPO',
-  'Seeds 101 and 202 or demo',
-  0,
+  'Seeds 101 and 202',
+  'all',
   0,
   'Exact comparison',
   () => own(1),
@@ -876,10 +900,10 @@ add(
 );
 add(
   'own-04',
-  'Byte differences between repairs with the same salt',
+  'The same input and salt give the same bytes',
   'REPO',
-  'Seeds 101 and 202 or demo',
-  0,
+  'Seeds 101 and 202',
+  true,
   0,
   'Exact comparison',
   () => own(3),

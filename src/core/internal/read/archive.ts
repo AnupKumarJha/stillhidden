@@ -52,7 +52,10 @@ export function metadata(xml: string): Meta[] {
       else if (+index < 4096) fields[+index] = name;
       else throw new InputProblem('package');
     }
+    const line = attr(head!, 'linesTerminatedBy', '\n').replaceAll('\\r', '\r').replaceAll('\\n', '\n');
+    if (!['\n', '\r', '\r\n'].includes(line)) throw new InputProblem('package');
     result.push({
+      line,
       fields: Array.from(fields, (x) => x || ''),
       defaults,
       id,

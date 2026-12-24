@@ -112,9 +112,9 @@ export const claims: Record<string, string[]> = {
   ],
   own: [
     'Falsas alarmas de vínculos',
-    'Filas de estación sin detectar',
+    'Filas detectadas al añadir un número de estación',
     'Vínculos tras la corrección',
-    'Cambios al repetir la corrección',
+    'La misma entrada y la misma sal producen archivos idénticos',
     'Ejemplo, fila y distancia',
     'Ejemplo tras la corrección',
     'Pares de coordenadas en los informes',

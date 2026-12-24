@@ -10,7 +10,9 @@ describe('proof checks', () => {
         it(`${c.id}: ${c.claim}`, async () => {
           const r = await runCheck(c);
           expect(r.error).toBeUndefined();
-          expect(['match', 'differs'], `expected ${c.expected}, got ${r.actual}`).toContain(r.verdict);
+          expect(r.verdict, `expected ${c.expected}, got ${r.actual}`).toBe(
+            c.knownDifference ? 'differs' : 'match',
+          );
         });
       }
     });

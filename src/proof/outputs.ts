@@ -1,10 +1,10 @@
 import { applyPlan, checkSurvey, openSurvey, writeReport } from '../core/index.ts';
 import { scan } from '../core/internal/coordinates.ts';
-import { note, types } from '../core/internal/note.ts';
+import { type Change, note, types } from '../core/internal/note.ts';
 import { metadata } from '../core/internal/read/archive.ts';
 import { jpeg } from '../core/internal/read/jpeg.ts';
 import { get, state } from '../core/internal/read/survey.ts';
-import { fileOf } from '../core/internal/read/table.ts';
+import { fileOf, parse } from '../core/internal/read/table.ts';
 import { hash } from '../core/internal/repair.ts';
 import cam from './data/camtrap.ts';
 import photos from './data/photos.ts';
@@ -50,21 +50,32 @@ export function formats(i: number) {
     '<archive><core><files><location>x.csv</location></files><id index="0"/><field term="scientificName" default="Invented"/></core></archive>';
   if (!i) {
     const m = metadata(xml)[0]!;
-    return [m.sep, '\\n', m.quote, m.enc, m.skip].join('|');
+    return [m.sep, JSON.stringify(m.line).slice(1, -1), m.quote, m.enc, m.skip].join('|');
   }
   if (i === 1) return openSurvey([fileOf('meta.xml', xml), fileOf('x.csv', 'a\nb')]).species[0]?.rows ?? 0;
-  if (i === 2)
-    return Object.values(types).filter(
-      (k) =>
-        ![
-          'coordinatesReplacedByGrid',
-          'generaliseDateToMonth',
-          'generaliseDateToYear',
-          'withholdAttributes',
-          'generaliseLocality',
-          'withholdRecords',
-        ].includes(k),
-    ).length;
+  if (i === 2) {
+    // Transcribed independently from RASD vocabulary v0.3, lines 110–400.
+    const terms = new Set(
+      [
+        'reason/speciesLocation',
+        'reason/exposureViaSurveyInformation',
+        'reason/exposureViaContextualAttribute',
+        'treatment/coordinatesReplacedByGrid',
+        'treatment/generaliseDateToMonth',
+        'treatment/generaliseDateToYear',
+        'treatment/withholdAttributes',
+        'treatment/generaliseLocality',
+        'treatment/withholdRecords',
+      ].map((term) => 'http://rs.gbif.org/vocabulary/dwc/rasd/' + term),
+    );
+    const log = new Map((Object.keys(types) as Change[]).map((change) => [change, new Set(['a'])] as const));
+    const records = parse(new TextDecoder().decode(note(log)[0]!.bytes), ',').slice(1);
+    const emitted = records.flatMap((row) => [row[4], row[8]]);
+    const { survey } = planted(101, 'all', 6);
+    for (const f of checkSurvey(survey, { sensitive: ['hidden'], level: 0.1 }).findings)
+      if (f.leakType) emitted.push(f.leakType.iri);
+    return emitted.filter((k) => !k || !terms.has(k)).length;
+  }
   if (i === 3) return new TextDecoder().decode(note(new Map())[0]!.bytes).trim();
   if (i === 4) return hash('abc');
   const s = openSurvey(Object.entries(cam).map(([n, t]) => fileOf(n, t))),
@@ -117,7 +128,7 @@ export function own(i: number) {
         else if (String(a.files[0]!.bytes) !== String(applyPlan(survey, 'links', o).files[0]!.bytes)) count++;
       }
     }
-    return count;
+    return i === 1 ? (count === 0 ? 'all' : count + ' missed') : i === 3 ? count === 0 : count;
   }
   const { s, options } = demoSurvey(15);
   if (i === 4) {
