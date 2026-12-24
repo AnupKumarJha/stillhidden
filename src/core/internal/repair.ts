@@ -103,6 +103,9 @@ function perform(s: Survey, name: PlanName, o: Options) {
     before = start.result,
     drop = name === 'leave-out',
     cam = s.kind === 'camera-trap-package';
+  const teams = new Map(
+    start.hidden.map((r) => [value(start.f, r, 'occurrenceID'), value(start.f, r, 'recordedBy')]),
+  );
   const level =
     name === 'links-wider' ? levels[Math.max(0, levels.indexOf(before.level) - 1)]! : before.level;
   const log = new Map<Change, Set<string>>(),
@@ -233,6 +236,14 @@ function perform(s: Survey, name: PlanName, o: Options) {
       if (findings.some((e) => e.fix === 'reduce')) {
         reduce(t, cells, r);
         const length = get(t, cells, 'eventDate').length;
+        const team = teams.get(id);
+        if (
+          team &&
+          get(t, cells, 'eventDate') !== value(f, r, 'eventDate') &&
+          length > 0 &&
+          !findings.some((e) => e.fix === 'cut' && e.keys.includes('recordedBy'))
+        )
+          update('recordedBy', team);
         record(length === 7 ? 'month' : length === 4 ? 'year' : 'cut', who);
       }
       if (move) record('cut', who);

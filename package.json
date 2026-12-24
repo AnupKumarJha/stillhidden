@@ -41,8 +41,9 @@
     "build": "npm run build:lib && npm run build:site",
     "build:lib": "node scripts/build-lib.mjs",
     "build:site": "vite build && node scripts/service-worker.mjs",
-    "verify": "npm run lint && npm run types && npm run test && npm run build && npm run proof",
-    "prepare": "node scripts/build-lib.mjs --quiet"
+    "verify": "npm run lint && npm run types && node scripts/make-data.mjs --check && npm test && npm run build && node scripts/cli-test.mjs && npm run proof",
+    "prepare": "node scripts/build-lib.mjs --quiet",
+    "bench": "node scripts/bench.mjs"
   },
   "dependencies": {
     "@fontsource/overpass": "^5.3.1",

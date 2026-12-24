@@ -99,7 +99,7 @@ async function main() {
     throw new InputProblem('option');
   const columns = Object.fromEntries((v.column ?? []).map((x) => x.split('=')));
   const survey = openSurvey([...files(path), ...(v.photos ? files(v.photos) : [])], {
-    dateOrder: dateOrder || undefined,
+    dateOrder: dateOrder === 'dmy' || dateOrder === 'mdy' ? dateOrder : undefined,
     columns,
   });
   if (cmd === 'columns') {

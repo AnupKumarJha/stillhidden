@@ -9,7 +9,10 @@ const walk = (d) =>
 const path = (from, to) => relative(from, to).split('\\').join('/');
 
 // Every page registers the worker, whichever one a visitor opens first.
-writeFileSync('dist/offline.js', "navigator.serviceWorker?.register(new URL('sw.js', document.currentScript.src));\n");
+writeFileSync(
+  'dist/offline.js',
+  "navigator.serviceWorker?.register(new URL('sw.js', document.currentScript.src));\n",
+);
 for (const page of walk('dist').filter((f) => f.endsWith('.html'))) {
   const html = readFileSync(page, 'utf8');
   const tag = `<script defer src="${path(dirname(page), join('dist', 'offline.js'))}"></script>`;

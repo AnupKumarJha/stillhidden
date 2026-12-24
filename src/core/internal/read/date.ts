@@ -42,7 +42,7 @@ export function stamp(raw: string, choice?: OpenOptions['dateOrder'], utc = fals
       choice === 'mdy' ? `${y}-${a}-${b}` : `${y}-${b}-${a}`,
     )
     .replace(
-      /^(\d\d?)(?: de)?[ -]([a-z]+)(?: de)?[ -](\d{4})/i,
+      /^(\d\d?)(?: de)?[ -]([a-zç]+)(?: de)?[ -](\d{4})/i,
       (_, d, m, y) => `${y}-${Math.floor(months.indexOf(m.toLowerCase().slice(0, 3)) / 3) + 1}-${d}`,
     );
   const m =

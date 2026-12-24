@@ -2,6 +2,9 @@ name: Something is missing or hard to use
 description: Tell us about the work you are trying to do.
 labels: [idea]
 body:
+  - type: markdown
+    attributes:
+      value: "**Never paste rows, places or dataset names here.**"
   - type: textarea
     attributes:
       {

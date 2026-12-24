@@ -33,7 +33,7 @@ export const normal = (s: string) =>
 const names = new Map<string, string>();
 for (const [key, list] of Object.entries(aliases))
   for (const name of [normal(key), ...list.split(' ').filter(Boolean)]) names.set(name, key);
-for (const key of 'year month day startDayOfYear endDayOfYear informationWithheld dataGeneralizations verbatimEventDate minimumElevationInMeters maximumElevationInMeters verbatimElevation catalogNumber mediaID fileName filePath eventEnd'.split(
+for (const key of 'coreid year month day startDayOfYear endDayOfYear informationWithheld dataGeneralizations verbatimEventDate minimumElevationInMeters maximumElevationInMeters verbatimElevation catalogNumber mediaID fileName filePath eventEnd'.split(
   ' ',
 ))
   if (!names.has(normal(key))) names.set(normal(key), key);
