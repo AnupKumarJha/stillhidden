@@ -1,0 +1,201 @@
+export type Level = 1 | 0.1 | 0.01 | 0.001; // degrees
+export type Language = 'en' | 'es';
+export type Stage = 'read' | 'columns' | 'links' | 'photos' | 'repair' | 'recheck';
+export type Progress = (stage: Stage, done: number, total: number) => void;
+
+export interface InputFile {
+  readonly name: string;
+  readonly bytes: Uint8Array;
+}
+
+export type ColumnRole =
+  | 'occurrenceID'
+  | 'scientificName'
+  | 'decimalLatitude'
+  | 'decimalLongitude'
+  | 'coordinateUncertaintyInMeters'
+  | 'eventDate'
+  | 'eventTime'
+  | 'recordedBy'
+  | 'recordNumber'
+  | 'associatedMedia'
+  | 'eventID'
+  | 'parentEventID'
+  | 'locationID'
+  | 'deploymentID'
+  | 'organismID'
+  | 'locality'
+  | 'verbatimLocality'
+  | 'habitat';
+
+export interface OpenOptions {
+  dateOrder?: 'dmy' | 'mdy';
+  columns?: Partial<Record<ColumnRole, string>>;
+  onProgress?: Progress;
+}
+
+/** A sentence for the user is explainProblem(problem, language). */
+export interface Problem {
+  code: ProblemCode; // a string union, one per row of section 3.11 and 3.3
+  file: string;
+  rows?: readonly number[]; // spreadsheet rows
+  column?: string;
+  stops: boolean;
+}
+export class InputProblem extends Error {
+  readonly problem: Problem;
+  constructor(code: ProblemCode, rows?: number[]) {
+    super(code);
+    this.problem = { code, rows, file: 'input', stops: true };
+  }
+}
+
+/** Opaque. JSON.stringify(survey) gives the public fields below and nothing else. */
+export interface Survey {
+  readonly kind: 'table' | 'darwin-core-archive' | 'camera-trap-package' | 'photographs';
+  readonly rows: number;
+  readonly photographs: number;
+  readonly species: readonly { name: string; rows: number; alreadyMarked: number }[];
+  readonly columns: readonly { table: string; name: string; role: ColumnRole | null }[];
+  readonly problems: readonly Problem[];
+}
+export interface Original {
+  readonly matched: number;
+  readonly unmatched: number;
+}
+
+export type DetectorNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type Severity = 'leak' | 'narrows' | 'look';
+export interface CheckOptions {
+  sensitive: readonly string[] | 'all';
+  level?: Level;
+  older?: Survey;
+  original?: Original;
+  onProgress?: Progress;
+}
+export interface Finding {
+  readonly id: string; // "2-000030-time": detector, row, family
+  readonly detector: DetectorNumber;
+  readonly severity: Severity;
+  readonly table: string;
+  readonly row: number | null; // null for a whole-column or whole-file remark
+  readonly columns: readonly string[];
+  readonly reason: ReasonCode; // string union
+  readonly helpers: number; // how many other rows help; never which
+  readonly within: number | null; // metres
+  readonly usuallyWithin: number | null; // metres
+  readonly basis: 'this-file' | 'other-surveys' | 'written' | 'none';
+  readonly measured: number | 'missed' | null; // only with an accepted original
+  readonly alreadyPublic: boolean;
+  readonly leakType: { iri: string; label: string } | null;
+  readonly repair: RepairCode | null; // string union
+}
+export interface SelfTest {
+  tested: number;
+  half: number;
+  nineInTen: number;
+  family: string;
+}
+export interface CheckResult {
+  readonly toolVersion: string;
+  readonly outcome: 'no-leak-found' | 'leaks-found'; // leaks-found if any leak or narrows
+  readonly level: Level;
+  readonly sensitiveRows: number;
+  readonly rowsWithLeaks: number;
+  readonly closest: number | null; // smallest within of any leak or narrows
+  readonly findings: readonly Finding[];
+  readonly detectors: readonly {
+    number: DetectorNumber;
+    ran: boolean;
+    findings: number;
+    whyNot?: NotRunCode;
+  }[];
+  readonly selfTest: SelfTest | null;
+  readonly notChecked: readonly { code: NotCheckedCode; count?: number }[];
+}
+
+export type PlanName = 'links' | 'links-wider' | 'links-neighbours' | 'leave-out';
+export interface Plan {
+  readonly name: PlanName;
+  readonly recommended: boolean;
+  readonly reachesLevel: boolean;
+  readonly closestBefore: number | null;
+  readonly closestAfter: number | null; // surroundings and strict links included
+  readonly squareBefore: number | null; // side in metres at the row's latitude, median
+  readonly squareAfter: number | null;
+  readonly dates: { instant: number; day: number; month: number; year: number; withheld: number };
+  readonly fieldsWithheld: Readonly<Record<string, number>>;
+  readonly otherRowsChanged: number;
+  readonly rowsLeftOut: number;
+  readonly photographsCleaned: number;
+  readonly passes: number;
+}
+export interface PlanOptions extends CheckOptions {
+  salt: string;
+  roundHeights?: boolean;
+}
+
+export interface Cleaned {
+  readonly files: readonly InputFile[];
+  readonly note: readonly InputFile[]; // treatment.csv, occurrence-treatment.csv
+  readonly privateKey: InputFile | null;
+  readonly recheck: CheckResult;
+}
+
+export type ProblemCode =
+  | 'encoding-guessed'
+  | 'width'
+  | 'second-header'
+  | 'position'
+  | 'swapped'
+  | 'date-contradiction'
+  | 'date-order'
+  | 'mixed-order'
+  | 'clock'
+  | 'empty'
+  | 'format'
+  | 'package'
+  | 'size'
+  | 'one'
+  | 'original'
+  | 'selection'
+  | 'jpeg'
+  | 'option'
+  | 'date'
+  | 'path'
+  | 'repair';
+export type ReasonCode =
+  | 'written'
+  | 'words'
+  | 'equal'
+  | 'order'
+  | 'row-order'
+  | 'gap'
+  | 'time'
+  | 'period'
+  | 'repeat'
+  | 'precision'
+  | 'uncertainty'
+  | 'surroundings'
+  | 'photo'
+  | 'unmatched'
+  | 'offset'
+  | 'height'
+  | 'place'
+  | 'older'
+  | 'deployment'
+  | 'overlap';
+export type RepairCode =
+  'redact' | 'cut' | 'move' | 'reduce' | 'reuse' | 'grid' | 'strip' | 'round' | 'withdraw' | 'review';
+export type NotRunCode = 'no-open' | 'no-photo' | 'no-older' | 'no-table';
+export type NotCheckedCode =
+  | NotRunCode
+  | 'terrain'
+  | 'outside'
+  | 'pixels'
+  | 'missing'
+  | 'unreadable'
+  | 'unsupported'
+  | 'private-distance'
+  | 'unmatched-original';
+export const version = '0.1.0';
