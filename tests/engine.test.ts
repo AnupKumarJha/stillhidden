@@ -396,3 +396,34 @@ describe('geometry, parsing, locality, JPEG and package regressions', () => {
     expect(jpeg(required(com.clean)).point).toBeUndefined();
   });
 });
+
+describe('reporting incomplete evidence', () => {
+  it('distinguishes missing or bad positions, unreadable JPEGs and unrelated older copies from a negative check', () => {
+    const valid = table('id,species,lat,lon,accuracy\na,hidden,-12.4,-118.7,15500');
+    const invalid = table('id,species,lat,lon\na,hidden,200.5,-118.65432');
+    const missing = table('id,species\na,hidden');
+    const photos = openSurvey([fileOf('broken.jpg', 'not a photo')]);
+    const older = table('id,species,lat,lon\nb,hidden,-12.3,-118.6');
+    for (const r of [
+      checkSurvey(invalid, o),
+      checkSurvey(missing, o),
+      checkSurvey(photos, { sensitive: 'all' }),
+      checkSurvey(valid, { ...o, older }),
+    ])
+      expect(r.outcome).toBe('inconclusive');
+    expect(checkSurvey(valid, o).outcome).toBe('no-leak-found');
+    expect(planRepairs(invalid, o).map((p) => p.name)).toEqual(['leave-out']);
+    expect(() => applyPlan(invalid, 'links', o)).toThrow('position');
+    expect(() => table('species,lat,lon,accuracy\nhidden,-12.4,-118.7,15 km')).toThrow('position');
+  });
+  it('does not present withholding or an older disclosure as a successful recheck', () => {
+    const s = table('id,species,lat,lon,accuracy\na,hidden,-12.4,-118.7,15500');
+    const older = table('id,species,lat,lon,accuracy\na,hidden,-12.45551,-118.64401,22');
+    expect(applyPlan(s, 'leave-out', o).recheck.outcome).toBe('withheld');
+    const opts = { ...o, older };
+    const r = applyPlan(s, 'leave-out', opts).recheck;
+    expect(r).toMatchObject({ outcome: 'leaks-found', sensitiveRows: 1, rowsWithLeaks: 1, closest: 22 });
+    expect(r.detectors[6]).toMatchObject({ ran: true, findings: 1 });
+    expect(planRepairs(s, opts).every((p) => !p.reachesLevel)).toBe(true);
+  });
+});

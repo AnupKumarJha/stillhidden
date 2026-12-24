@@ -21,9 +21,19 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
   const evidence: Evidence[] = [];
   const side = med(hidden.map((r) => (r.side >= 0.001 ? r.side : level))) || level;
   o.onProgress?.('links', 0, f.rows.length);
-  const selfTest = open.length ? links(f, hidden, open, Math.min(1, Math.max(level, side)), evidence) : null;
+  const selfTest =
+    open.length && hidden.length
+      ? links(f, hidden, open, Math.min(1, Math.max(level, side)), evidence)
+      : null;
   o.onProgress?.('photos', 0, f.pictures.size);
-  const missing = inspect(f, hidden, open, level, evidence, o.older ? state(o.older) : undefined);
+  const { missing, matched } = inspect(
+    f,
+    hidden,
+    open,
+    level,
+    evidence,
+    o.older ? state(o.older) : undefined,
+  );
   const findings = evidence.map((e, i): Finding => {
     const code =
       e.d === 6 || (e.d === 2 && e.keys.some((k) => k === 'habitat' || k.startsWith('field')))
@@ -65,26 +75,34 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
   ];
   if (missing) notChecked.push({ code: 'missing', count: missing });
   if (f.extra) notChecked.push({ code: 'unsupported', count: f.extra });
-  if (survey.problems.some((p) => p.code === 'jpeg')) notChecked.push({ code: 'unreadable' });
+  const unreadable = survey.problems.some((p) => p.code === 'jpeg');
+  const noPhoto = ![...f.pictures.values()].some((p) => !p.unreadable);
+  const absent = hidden.filter((r) => !r.p).length;
+  if (unreadable) notChecked.push({ code: 'unreadable' });
+  if (absent) notChecked.push({ code: 'no-position', count: absent });
+  const inconclusive =
+    unreadable ||
+    survey.problems.some((p) => p.code === 'position') ||
+    (hidden.length > 0 && absent === hidden.length && noPhoto && f.tables.length === 1) ||
+    (!!o.older && !matched && !removed);
+
   if (o.original) {
     notChecked.push({ code: 'private-distance' });
     if (o.original.unmatched) notChecked.push({ code: 'unmatched-original', count: o.original.unmatched });
   }
+  function skipped(n: DetectorNumber): NotRunCode | undefined {
+    if (n === 5) return !f.pictures.size ? 'no-photo' : noPhoto ? 'unreadable' : undefined;
+    if (n === 1) return;
+    if (!hidden.length) return 'no-table';
+    if (n === 7) return !o.older ? 'no-older' : !matched ? 'no-match' : undefined;
+    if (n === 2 && !open.length) return 'no-open';
+    if ((n === 3 || n === 4) && absent === hidden.length) return 'no-position';
+  }
   const detectors = ([1, 2, 3, 4, 5, 6, 7] as DetectorNumber[]).map((number) => {
-    const whyNot: NotRunCode | undefined =
-      number === 5
-        ? !f.pictures.size
-          ? 'no-photo'
-          : undefined
-        : number === 7 && !o.older
-          ? 'no-older'
-          : !f.rows.length
-            ? 'no-table'
-            : number === 2 && !open.length
-              ? 'no-open'
-              : undefined;
+    const count = findings.filter((e) => e.detector === number).length;
+    const whyNot = count ? undefined : skipped(number);
     if (whyNot && !notChecked.some((x) => x.code === whyNot)) notChecked.push({ code: whyNot });
-    return { number, ran: !whyNot, whyNot, findings: findings.filter((e) => e.detector === number).length };
+    return { number, ran: !whyNot, whyNot, findings: count };
   });
   const result: CheckResult = {
     toolVersion: version,
@@ -99,7 +117,13 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
     detectors,
     notChecked,
     selfTest,
-    outcome: leaks.length ? 'leaks-found' : 'no-leak-found',
+    outcome: leaks.length
+      ? 'leaks-found'
+      : removed
+        ? 'withheld'
+        : inconclusive
+          ? 'inconclusive'
+          : 'no-leak-found',
   };
   return { result, evidence, hidden, f, open };
 }

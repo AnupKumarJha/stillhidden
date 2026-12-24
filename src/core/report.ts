@@ -101,8 +101,8 @@ const reasons: Record<ReasonCode, Pair> = {
     'Otras observaciones del período muestran un lugar.',
   ],
   repeat: [
-    'Averaging different blurs can get this close or closer.',
-    'El promedio de varios desplazamientos puede acercarse tanto o más.',
+    'Different blurs of the same place can be combined.',
+    'Se pueden combinar varios desplazamientos del mismo lugar.',
   ],
   precision: [
     'The coordinate is finer than the chosen blur.',
@@ -138,7 +138,7 @@ const reasons: Record<ReasonCode, Pair> = {
     'Ya es público. Pide al portal que retire la copia anterior.',
   ],
   deployment: ['The camera deployment gives away the place.', 'La ubicación de la cámara revela el lugar.'],
-  overlap: ['Two versions narrow the possible area.', 'Dos versiones reducen el área posible.'],
+  overlap: ['Different versions may narrow the search.', 'Dos versiones pueden acotar la búsqueda.'],
 };
 const missing: Record<NotCheckedCode, Pair> = {
   terrain: ['terrain and reserve boundaries', 'terreno y límites de reservas'],
@@ -152,7 +152,9 @@ const missing: Record<NotCheckedCode, Pair> = {
   'no-photo': ['no photographs supplied', 'sin fotos'],
   'no-open': ['no other row shows a place', 'ninguna otra fila muestra un lugar'],
   'no-older': ['no previous file', 'sin copia anterior'],
-  'no-table': ['no survey table', 'sin tabla'],
+  'no-table': ['no selected rows to test', 'sin filas seleccionadas para revisar'],
+  'no-match': ['no matching rows in the older copy', 'sin filas coincidentes en la copia anterior'],
+  'no-position': ['rows without usable positions', 'filas sin ubicaciones válidas'],
 };
 const repairs: Record<RepairCode, Pair> = {
   redact: ['Remove position', 'Quitar posición'],
@@ -196,6 +198,18 @@ export function formatDistance(m: number, l: Language) {
 }
 export function outcome(r: CheckResult, l: Language) {
   const n = r.detectors.filter((x) => x.ran).length;
+  if (r.outcome === 'withheld')
+    return l === 'es'
+      ? 'Se omitieron los registros seleccionados. No quedan registros seleccionados para comprobar.'
+      : 'Selected records were omitted. None remain to recheck.';
+  if (r.outcome === 'inconclusive' || (!n && r.outcome !== 'leaks-found'))
+    return l === 'es'
+      ? 'No hay datos suficientes para concluir. Revisa las columnas, las fotos y los avisos.'
+      : 'Cannot tell from these files. Review the columns, photos and warnings.';
+  if (r.outcome === 'leaks-found' && !r.rowsWithLeaks)
+    return l === 'es'
+      ? 'Se encontraron fugas en archivos o encabezados.'
+      : 'Leaks found in files or headings.';
   return r.outcome === 'leaks-found'
     ? l === 'es'
       ? `Fugas en ${r.rowsWithLeaks} de ${r.sensitiveRows} filas o en archivos asociados.`

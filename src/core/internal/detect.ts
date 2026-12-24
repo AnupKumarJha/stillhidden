@@ -258,5 +258,8 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
           out.push({ row, d: 1, keys: ['extension'], reason: 'written', fix: 'redact', severity: 'leak' });
     }
   }
-  return [...all].filter((n) => !f.pictures.has(n)).length;
+  return {
+    missing: [...all].filter((n) => !f.pictures.has(n)).length,
+    matched: hidden.some((r) => old.has(r)),
+  };
 }

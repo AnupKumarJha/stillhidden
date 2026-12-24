@@ -36,6 +36,15 @@ try {
     '--plan',
     'links',
   );
+  const absent = join(tmp, 'absent.csv');
+  writeFileSync(absent, 'id,species\na,hidden');
+  assert.match(cli(2, 'check', absent, '--all'), /Cannot tell/);
+  assert.match(cli(2, 'check', absent, '--all', '--lang', 'es'), /No hay datos suficientes/);
+  assert.match(cli(2, 'check', 'data/photos/truncated.jpg', '--all'), /Cannot tell/);
+  assert.match(
+    cli(0, 'fix', absent, '--all', '--plan', 'leave-out', '--out', join(tmp, 'empty')),
+    /None remain/,
+  );
   for (const folder of ['lib', 'bin', 'dist/assets'])
     for (const file of readdirSync(folder).filter((f) => f.endsWith('.js')))
       assert.doesNotMatch(

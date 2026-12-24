@@ -29,6 +29,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
     before = start.result,
     drop = name === 'leave-out',
     cam = s.kind === 'camera-trap-package';
+  if (!drop && s.problems.some((p) => p.code === 'position')) throw new InputProblem('position');
   const originalPoints = o.original ? verified(s, o.original, start.hidden) : null;
   const teams = new Map(
     start.hidden.map((r) => [value(start.f, r, 'occurrenceID'), value(start.f, r, 'recordedBy')]),
@@ -230,7 +231,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
           sensitiveRows: 0,
           rowsWithLeaks: 0,
           findings: [],
-          outcome: 'no-leak-found',
+          outcome: 'withheld',
           closest: null,
         },
       };
@@ -244,23 +245,36 @@ function perform(s: Survey, name: PlanName, o: Options) {
     if (cam) break;
     if (passes === 10) throw new InputProblem('repair');
   }
-  const prior = before.findings.filter((x) => x.alreadyPublic);
-  const recheck =
-    drop && prior.length
-      ? {
-          ...current.result,
-          outcome: 'leaks-found' as const,
-          closest: before.closest,
-          findings: [...current.result.findings, ...prior],
-        }
-      : current.result;
+  // A row can disappear or get a replacement ID during repair. Neither
+  // change can retract an earlier disclosure.
+  const prior = before.findings.filter(
+    (x) => x.alreadyPublic && !current.result.findings.some((y) => y.alreadyPublic && x.id === y.id),
+  );
+  const recheck = prior.length
+    ? {
+        ...current.result,
+        outcome: 'leaks-found' as const,
+        sensitiveRows: before.sensitiveRows,
+        rowsWithLeaks: new Set(
+          [...current.result.findings, ...prior]
+            .filter((x) => x.row && x.severity !== 'look')
+            .map((x) => x.row),
+        ).size,
+        closest: prior.reduce<number | null>(
+          (m, x) => (x.within === null ? m : Math.min(m ?? Infinity, x.within)),
+          current.result.closest,
+        ),
+        detectors: current.result.detectors.map((d) => (d.number === 7 ? (before.detectors[6] ?? d) : d)),
+        notChecked: current.result.notChecked.filter((x) => x.code !== 'no-match'),
+        findings: [...current.result.findings, ...prior],
+      }
+    : current.result;
   const dates = { instant: 0, day: 0, month: 0, year: 0, withheld: 0 };
   for (const r of current.hidden) dates[r.date.precision]++;
   const plan: Plan = {
     name,
     recommended: false,
-    reachesLevel:
-      drop || (recheck.outcome === 'no-leak-found' && !recheck.findings.some((x) => x.alreadyPublic)),
+    reachesLevel: recheck.outcome === 'withheld' || recheck.outcome === 'no-leak-found',
     closestBefore: before.closest,
     closestAfter: recheck.closest,
     squareBefore: med(start.hidden.map((r) => r.side * 111320)) || null,
@@ -281,11 +295,23 @@ function perform(s: Survey, name: PlanName, o: Options) {
   return { plan, output };
 }
 export function planRepairs(s: Survey, o: PlanOptions): Plan[] {
-  const all = plans.map((name) => perform(s, name, o).plan);
+  const all = plans.flatMap((name) => {
+    try {
+      return [perform(s, name, o).plan];
+    } catch (error) {
+      if (
+        name !== 'leave-out' &&
+        error instanceof InputProblem &&
+        ['repair', 'position', 'jpeg'].includes(error.problem.code)
+      )
+        return [];
+      throw error;
+    }
+  });
   const recommended =
     s.kind === 'camera-trap-package'
       ? 'leave-out'
-      : all.find((p) => p.name !== 'links-neighbours' && p.reachesLevel)?.name;
+      : (all.find((p) => p.name !== 'links-neighbours' && p.reachesLevel)?.name ?? 'leave-out');
   return all.map((p) => ({ ...p, recommended: p.name === recommended }));
 }
 export function applyPlan(s: Survey, name: PlanName, o: Options): Cleaned {

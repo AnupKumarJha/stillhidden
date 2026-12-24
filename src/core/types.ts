@@ -85,7 +85,7 @@ export interface Finding {
   readonly within: number | null; // metres
   readonly usuallyWithin: number | null; // metres
   readonly basis: 'this-file' | 'other-surveys' | 'written' | 'none';
-  readonly measured: number | 'missed' | null; // only with an accepted original
+  readonly measured: number | 'missed' | null; // reserved, always null in public results
   readonly alreadyPublic: boolean;
   readonly leakType: { iri: string; label: string } | null;
   readonly repair: RepairCode | null; // string union
@@ -98,7 +98,7 @@ export interface SelfTest {
 }
 export interface CheckResult {
   readonly toolVersion: string;
-  readonly outcome: 'no-leak-found' | 'leaks-found'; // leaks-found if any leak or narrows
+  readonly outcome: 'no-leak-found' | 'leaks-found' | 'inconclusive' | 'withheld'; // leaks-found if any leak or narrows
   readonly level: Level;
   readonly sensitiveRows: number;
   readonly rowsWithLeaks: number;
@@ -121,7 +121,7 @@ export interface Plan {
   readonly reachesLevel: boolean;
   readonly closestBefore: number | null;
   readonly closestAfter: number | null; // surroundings and strict links included
-  readonly squareBefore: number | null; // side in metres at the row's latitude, median
+  readonly squareBefore: number | null; // median equivalent square side in metres
   readonly squareAfter: number | null;
   readonly dates: { instant: number; day: number; month: number; year: number; withheld: number };
   readonly fieldsWithheld: Readonly<Record<string, number>>;
@@ -187,14 +187,14 @@ export type ReasonCode =
   | 'overlap';
 export type RepairCode =
   'redact' | 'cut' | 'move' | 'reduce' | 'reuse' | 'grid' | 'strip' | 'round' | 'withdraw' | 'review';
-export type NotRunCode = 'no-open' | 'no-photo' | 'no-older' | 'no-table';
+export type NotRunCode =
+  'no-open' | 'no-photo' | 'no-older' | 'no-table' | 'no-position' | 'no-match' | 'unreadable';
 export type NotCheckedCode =
   | NotRunCode
   | 'terrain'
   | 'outside'
   | 'pixels'
   | 'missing'
-  | 'unreadable'
   | 'unsupported'
   | 'private-distance'
   | 'unmatched-original';

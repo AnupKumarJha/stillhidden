@@ -27,7 +27,7 @@ stillhidden proof
 --all | --sensitive NAME (repeatable) | --sensitive-file LIST.txt
 --original FILE --older FILE --photos DIR --dates dmy|mdy --column role=name
 --report NEW_FILE --lang en|es --format text|json|csv --round-heights
-One local dataset. Exit 0 no leak found, 1 leaks, 2 input error, 3 unresolved after repair.
+One local dataset. Exit 0 no leak found or selected records omitted, 1 leaks, 2 input error or inconclusive, 3 unresolved after repair.
 Keep PRIVATE- files off the public portal.`;
 function local(path: string) {
   if (!path || /^(?:\w+:|\/\/)/.test(path)) throw new InputProblem('one');
@@ -123,7 +123,7 @@ async function main() {
   };
   let result = checkSurvey(survey, o);
   for (const p of survey.problems) console.error(explainProblem(p, language));
-  process.exitCode = result.outcome === 'leaks-found' ? 1 : 0;
+  process.exitCode = result.outcome === 'leaks-found' ? 1 : result.outcome === 'inconclusive' ? 2 : 0;
   if (cmd === 'fix') {
     if (!v.out) throw new InputProblem('option');
     const plan =
@@ -152,7 +152,7 @@ async function main() {
           : 'Ask the portal to withdraw the older copy.',
       );
     result = output.recheck;
-    process.exitCode = prior || result.outcome === 'leaks-found' ? 3 : 0;
+    process.exitCode = prior || result.outcome === 'leaks-found' || result.outcome === 'inconclusive' ? 3 : 0;
   }
   const report = writeReport(result, { language, format });
   if (v.report) writeFileSync(local(v.report), report, { flag: 'wx', mode: 0o600 });
