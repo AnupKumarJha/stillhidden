@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="An invented animal, the lantern marten, at night">
+<defs>
+<radialGradient id="flash" cx="50%" cy="62%" r="70%"><stop offset="0" stop-color="#8d8d8d"/><stop offset=".45" stop-color="#4d4d4d"/><stop offset="1" stop-color="#101010"/></radialGradient>
+<linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d6d6d"/><stop offset="1" stop-color="#2b2b2b"/></linearGradient>
+</defs>
+<rect width="320" height="180" fill="url(#flash)"/>
+<!-- trunks, far to near -->
+<g fill="#2a2a2a"><path d="M22 0h15l3 128H16z"/><path d="M96 0h8l2 112h-13z"/><path d="M212 0h9l3 114h-15z"/></g>
+<path d="M276 0h30l8 146h-46z" fill="#a9a9a9"/><path d="M276 0h11l-4 146h-15z" fill="#c9c9c9"/>
+<path d="M0 126c40-9 84-5 130-3 60 3 120-6 190 2v55H0z" fill="url(#soil)"/>
+<!-- the animal: one long body, a tail carried up like a lamp -->
+<g>
+<path d="M88 133c-4-14 3-29 17-34 9-3 20-2 31 0 17 3 35 2 49-3 6-7 14-13 25-13 4-5 8-6 11-2 2 3 2 5 4 8 7 4 13 8 13 12 0 4-7 6-15 6-6 0-10 2-13 6-4 6-8 10-9 17l2 13h-9l-3-15c-4 1-8 1-12 1l-9 14h-9l6-17c-14 1-27 0-38-2-2 6-6 9-10 11l3 9h-9l-4-11c-3-5-4-9-3-14-4 4-6 9-7 14z" fill="#d9d9d9"/>
+<path d="M92 118c-13 2-27-3-35-15-9-14-8-33 2-46 3 12 5 24 13 33 6 7 14 11 24 12z" fill="#d9d9d9"/>
+<path d="M54 90l17-5M57 101l19-9M52 78l12-2" stroke="#4a4a4a" stroke-width="6" stroke-linecap="round" fill="none"/>
+<path d="M50 72c-2-14 4-24 13-31 5 9 6 20 1 31-4 4-9 4-14 0z" fill="#fff"/>
+<path d="M188 101c6-2 12-3 18-1" stroke="#9d9d9d" stroke-width="2" fill="none"/>
+<path d="M204 88c4-3 8-4 12-3" stroke="#3c3c3c" stroke-width="4" stroke-linecap="round" fill="none"/>
+<circle cx="219" cy="93" r="3.4" fill="#fff"/><circle cx="219" cy="93" r="6.5" fill="#fff" opacity=".28"/><circle cx="237" cy="100" r="2.2" fill="#222"/>
+</g>
+<g stroke="#8c8c8c" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M34 158c2-10 0-16-4-22M36 158c3-9 7-13 12-16M40 160c-1-8 1-14 4-20"/><path d="M248 166c2-12-1-18-6-26M251 166c3-10 9-15 15-18M255 168c0-9 1-15 5-22"/><path d="M146 172c1-7-1-11-4-15M149 172c2-6 5-9 9-11"/></g>
+</svg>

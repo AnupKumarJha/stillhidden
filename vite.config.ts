@@ -10,6 +10,7 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rollupOptions: {
       input: {
+        missing: resolve(import.meta.dirname, '404.html'),
         index: resolve(import.meta.dirname, 'index.html'),
         proof: resolve(import.meta.dirname, 'proof.html'),
       },

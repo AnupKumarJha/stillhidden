@@ -1,0 +1,36 @@
+import { formatDistance } from '../core/report.ts';
+import { en } from './text/en.ts';
+import { es } from './text/es.ts';
+import './style.css';
+
+const lang = new URLSearchParams(location.search).get('lang') || navigator.language;
+export const l = lang.startsWith('es') ? 'es' : 'en',
+  t = l === 'es' ? es : en;
+document.documentElement.lang = l;
+export const distance = (d: number | null) => (d === null ? '—' : formatDistance(d, l));
+export function Navigation({ proof = false }: { proof?: boolean }) {
+  return (
+    <nav>
+      <a class="brand" href={'./?lang=' + l}>
+        <img alt="" width="26" height="26" src="./icon.svg" />
+        Still Hidden
+      </a>
+      <a href={proof ? './?lang=' + l + '#survey' : '#survey'}>{t.check}</a>
+      {!proof && <a href={'./proof?lang=' + l}>{t.proof}</a>}
+      <a lang={l === 'es' ? 'en' : 'es'} href={'?lang=' + (l === 'es' ? 'en' : 'es')}>
+        {t.language}
+      </a>
+    </nav>
+  );
+}
+export function Bolts() {
+  return (
+    <>
+      <i class="bolt b1" />
+      <i class="bolt b2" />
+    </>
+  );
+}
+export function Footer() {
+  return <footer>{l === 'es' && <p>{t.warning}</p>}Still Hidden · Anup Kumar Jha · Apache-2.0</footer>;
+}
