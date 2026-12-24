@@ -11,13 +11,13 @@ import {
   type Survey,
 } from '../types.ts';
 import { examine } from './check.ts';
-import { scan } from './coordinates.ts';
+import { axis, scan } from './coordinates.ts';
 import { match, value } from './detect.ts';
-import { levels, med, toSquare, typical } from './geo.ts';
+import { levels, med, toSquare } from './geo.ts';
 import type { Evidence } from './links.ts';
 import { type Change, note } from './note.ts';
 import { base, zip } from './read/archive.ts';
-import { get, openSurvey, type Row, type State, selection, state } from './read/survey.ts';
+import { get, openSurvey, type Row, state } from './read/survey.ts';
 import { csv, fileOf, serialize, type Table } from './read/table.ts';
 export const hash = (s: string) => bytesToHex(sha256(new TextEncoder().encode(s)));
 const plans: PlanName[] = ['links', 'links-wider', 'links-neighbours', 'leave-out'];
@@ -44,9 +44,10 @@ const set = (t: Table, r: string[], k: string, v: string) => {
   r[i] = v;
 };
 function grid(t: Table, r: string[], level: Level) {
-  const a = Number(get(t, r, 'decimalLatitude').replace(',', '.')),
-    b = Number(get(t, r, 'decimalLongitude').replace(',', '.'));
+  const a = axis(get(t, r, 'decimalLatitude')),
+    b = axis(get(t, r, 'decimalLongitude'));
   if (!Number.isFinite(a + b) || !(a || b)) return;
+  if (Number(get(t, r, 'coordinateUncertaintyInMeters')) >= toSquare(a, b, level).uncertainty) return;
   const sq = toSquare(a, b, level);
   const u = Number(get(t, r, 'coordinateUncertaintyInMeters')) || 0;
   set(t, r, 'decimalLatitude', sq.latitude);
@@ -246,6 +247,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
           update('recordedBy', team);
         record(length === 7 ? 'month' : length === 4 ? 'year' : 'cut', who);
       }
+      if (findings.some((e) => e.reason === 'offset')) record('locality', who);
       if (move) record('cut', who);
       if (!cam && [...log.values()].some((ids) => ids.has(who))) {
         for (const [key, msg] of [
@@ -297,6 +299,15 @@ function perform(s: Survey, name: PlanName, o: Options) {
         evidence: [],
         result: {
           ...before,
+          cohortMedian: undefined,
+          selfTest: null,
+          detectors: before.detectors.map((d) => ({
+            ...d,
+            ran: false,
+            findings: 0,
+            whyNot: 'no-table' as const,
+          })),
+          notChecked: [{ code: 'no-table' }],
           sensitiveRows: 0,
           rowsWithLeaks: 0,
           findings: [],
@@ -314,7 +325,16 @@ function perform(s: Survey, name: PlanName, o: Options) {
     if (cam) break;
     if (passes === 10) throw new InputProblem('repair');
   }
-  const recheck = current.result;
+  const prior = before.findings.filter((x) => x.alreadyPublic);
+  const recheck =
+    drop && prior.length
+      ? {
+          ...current.result,
+          outcome: 'leaks-found' as const,
+          closest: before.closest,
+          findings: [...current.result.findings, ...prior],
+        }
+      : current.result;
   const dates = { instant: 0, day: 0, month: 0, year: 0, withheld: 0 };
   for (const r of current.hidden) dates[r.date.precision]++;
   const plan: Plan = {

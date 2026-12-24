@@ -128,7 +128,8 @@ export function scan(t: string) {
     put('label', +m[1]!, +m[2]!, 0.5 / 10 ** dec(m[2]!), m[0]);
   return out.filter((o) =>
     o.kind === 'decimal'
-      ? !/(?:weight|ratio|kg\b|\bg$)/i.test(t) && !/^\d\.\d+ \d\.\d+$/.test(t)
+      ? !/(?:weight|ratio)\s+[+-]?\d+\.\d+[,/ ]+\d+\.\d+(?:\s*(?:kg|g))?$/i.test(t) &&
+        !/^\d\.\d+ \d\.\d+$/.test(t)
       : o.kind !== 'degrees' || !/^Quadrat/i.test(t),
   );
 }

@@ -427,6 +427,7 @@ add(
   '"8 km E and 6 km N"',
   'GBP',
   'GBP orthogonal example',
+  // biome-ignore lint/suspicious/noApproximativeNumericConstant: the source prints three decimals
   0.707,
   0.0005,
   '0.0005 km: three decimals',

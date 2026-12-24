@@ -65,6 +65,7 @@ export function parse(t: string, sep: string, limit = 200002, quote = '"') {
     inside = false;
   for (let i = 0; i <= t.length; i++) {
     const c = t[i];
+    if (row.length > 4096 || field.length > 4000000) throw new InputProblem('size');
     if (c === quote && (inside || !field)) {
       if (inside && t[i + 1] === quote) {
         field += quote;
@@ -108,8 +109,13 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
   const { text, encoding } = decode(file.bytes, problems, meta?.enc);
   const t = text.trimStart().replace(/^sep=.\r?\n/i, '');
   const score = (s: string) => {
-    const a = parse(t, s, 50),
-      w = a[0]?.length ?? 0;
+    let a: string[][];
+    try {
+      a = parse(t, s, 50);
+    } catch {
+      return 0;
+    }
+    const w = a[0]?.length ?? 0;
     return w < 2 ? 0 : a.filter((r) => r.length === w).length / (a.length || 1) + Math.min(w, 100) / 10000;
   };
   const sep =
@@ -135,6 +141,8 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
       headers.push(key);
       for (const r of rows) r.push(v);
     }
+  for (const [role, name] of Object.entries(opts.columns ?? {}))
+    if (!Object.hasOwn(aliases, role) || (name && !headers.includes(name))) throw new InputProblem('option');
   const seen = new Map<string, number>();
   const keys = headers.map((raw, i) => {
     const h = raw.trim() || 'column ' + (i + 1),
@@ -143,7 +151,7 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
     headers[i] = n === 1 ? h : h + ' (' + n + ')';
     const role = Object.entries(opts.columns ?? {}).find(([, v]) => v === headers[i])?.[0];
     const auto = names.get(normal(h));
-    return role || (auto && !opts.columns?.[auto as ColumnRole] && n === 1 ? auto : 'field' + (i + 1));
+    return role || (auto && !Object.hasOwn(opts.columns ?? {}, auto) && n === 1 ? auto : 'field' + (i + 1));
   });
   if (
     !meta &&

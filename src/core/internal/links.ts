@@ -180,7 +180,7 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
       if ((reason === 'equal' || reason === 'period') && js.length >= 0.9 * region(r).length) continue;
       const k = bin(g.gap),
         t = summaries.get(k),
-        other = !t?.ok && reason === 'time' && keys.length === 2;
+        other = !t?.ok && reason === 'time' && keys.includes('recordedBy');
       const min = med(js.map(precision)),
         p = centre(js),
         fl = floor.get(r)!;

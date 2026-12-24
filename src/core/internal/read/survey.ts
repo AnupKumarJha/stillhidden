@@ -44,14 +44,16 @@ export const state = (s: Survey) => {
 export const get = (t: Table, r: string[], k: string) => r[t.keys.indexOf(k)]?.trim() ?? '';
 export const usable = (s: string) => (s.startsWith('[') ? '' : s);
 export const label = (s: string) =>
-  scan(s).length || /[\d]{4,}|[<>@]|^[+\-=]/.test(s) ? '[field]' : s.slice(0, 160);
+  scan(s).length || /\d{4,}|[<>@\r\n]|^\s*[+\-=]|\d+[.,]\d{2,}/.test(s) ? '[field]' : s.slice(0, 160);
 export const width = (s: string) => 10 ** -(s.split(/[.,]/)[1]?.match(/^\d+/)?.[0].length ?? 0);
 export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}): Survey {
   if (!input.length) throw new InputProblem('empty');
   const zipped = input.length === 1 && /\.zip$/i.test(input[0]!.name);
+  if (!input.every((f) => f.name && f.bytes instanceof Uint8Array)) throw new InputProblem('format');
   const files = zipped
     ? unpack(input[0]!)
     : input.map((f) => ({ name: f.name, bytes: new Uint8Array(f.bytes) }));
+  if (!files.length) throw new InputProblem('empty');
   const problems: Problem[] = [],
     pictures: State['pictures'] = new Map(),
     tables: Table[] = [];
@@ -135,10 +137,11 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
     utc = dates.every((d) => /(Z|[+-]\d\d:?\d\d)$/.test(d));
   if (!utc && dates.some((d) => /\d:\d/.test(d)))
     problems.push({ code: 'clock', stops: false, file: 'input' });
+  const firstLine = problems.some((p) => p.code === 'second-header') ? 3 : 2;
   let swaps = 0;
   const counts = new Map<string, { name: string; rows: number; alreadyMarked: number }>();
   const rows = main.rows.map((cells, i): Row => {
-    const line = i + 2,
+    const line = i + firstLine,
       v = (k: string) => get(main, cells, k),
       warn = (code: Problem['code']) => problems.push({ file: 'input', code, stops: false, rows: [line] });
     if (!(i % 5000)) opts.onProgress?.('read', i, main.rows.length);
@@ -167,7 +170,8 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
         : p
           ? Math.min(width(a), width(b))
           : 0;
-    const species = label(v('scientificName'));
+    const rawName = v('scientificName');
+    const species = counts.has(rawName) ? rawName : label(rawName);
     if (species) {
       const count = counts.get(species) ?? { name: species, rows: 0, alreadyMarked: 0 };
       count.rows++;

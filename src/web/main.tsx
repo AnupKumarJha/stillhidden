@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { blurredAgain } from '../core/index.ts';
 import { illustrate } from '../proof/demo.ts';
 import { Grid } from './grid.tsx';

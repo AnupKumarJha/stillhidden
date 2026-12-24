@@ -1,4 +1,4 @@
-import { type CheckResult, explainProblem, type Finding, type Plan, type PlanName } from '../core/index.ts';
+import type { CheckResult, Finding, Plan, PlanName } from '../core/index.ts';
 import { limitations, outcome, reasonText, repairText } from '../core/report.ts';
 import { Grid } from './grid.tsx';
 import { distance, l, t } from './shared.tsx';

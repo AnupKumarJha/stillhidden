@@ -43,6 +43,7 @@ export function metadata(xml: string): Meta[] {
       fields: string[] = [],
       defaults: Record<string, string> = Object.create(null);
     const id = Number(attr(/<(?:coreid|id)\b[^>]*>/.exec(body!)?.[0] ?? '', 'index', '0'));
+    if (!Number.isInteger(id) || id < 0 || id >= 4096) throw new InputProblem('package');
     fields[id] = type === 'core' ? 'occurrenceID' : 'coreid';
     for (const [tag] of body!.matchAll(/<field\b[^>]*>/g)) {
       const name = attr(tag, 'term').split('/').at(-1)!,

@@ -256,7 +256,7 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
     for (const cells of t.rows) {
       const row = ids.get(get(t, cells, cam ? 'deploymentID' : 'coreid'));
       if (!row) continue;
-      for (const [i, text] of cells.entries())
+      for (const text of cells)
         if (scan(text).length)
           out.push({ row, d: 1, keys: ['extension'], reason: 'written', fix: 'redact', severity: 'leak' });
     }
