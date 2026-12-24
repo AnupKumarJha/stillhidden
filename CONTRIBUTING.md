@@ -11,12 +11,12 @@ Thank you for looking. The most useful contributions, in order:
 ## Set up
 
 ```sh
-npm install
-npm run dev      # the site, with live reload
-npm run verify   # lint, types, tests, build and proof: what a pull request must pass
+npm ci
+npm run verify   # lint, types, tests, build and Proof
+npm run dev      # optional local preview, stop with Ctrl+C
 ```
 
-Node 20 or newer. There is no server, database or API key.
+Use Node 22.12 or newer in the 22.x line, or Node 24 LTS. There is no server, database or API key.
 
 ## Rules for changes
 

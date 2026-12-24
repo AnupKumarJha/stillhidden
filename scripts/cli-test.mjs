@@ -11,8 +11,11 @@ const cli = (status, ...args) => {
 };
 try {
   assert.match(readFileSync('lib/index.d.ts', 'utf8'), /checkSurvey/);
+  assert.match(readFileSync('lib/THIRD-PARTY.txt', 'utf8'), /MIT License/);
+  assert.match(readFileSync('dist/THIRD-PARTY.txt', 'utf8'), /SIL Open Font License/);
   const file = 'data/demo/survey-second-copy.csv',
     s = ['--sensitive', 'Lucernictis ficta'];
+  assert.match(cli(0, '--lang', 'es', '--help'), /resultado no concluyente/);
   const a = cli(1, 'check', file, ...s);
   assert.equal(cli(1, 'check', file, ...s), a);
   const dir = join(tmp, 'copy');

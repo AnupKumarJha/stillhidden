@@ -76,11 +76,16 @@ async function main() {
       plan: str,
     },
   });
+  if (v.lang === 'es') language = 'es';
   if (v.help || !cmd) {
-    console.log(help);
+    console.log(
+      language === 'es'
+        ? help.split('One local dataset.')[0] +
+            'Un conjunto de datos local. Salida 0 sin fugas detectadas o registros omitidos, 1 fugas, 2 error o resultado no concluyente, 3 problemas pendientes tras la corrección.\nNo publiques archivos PRIVATE-. Traducción automática pendiente de revisión.'
+        : help,
+    );
     return;
   }
-  if (v.lang === 'es') language = 'es';
   if (rest.length) throw new InputProblem('one');
   if (cmd === 'proof' && !path) {
     const s = summarise(await runAll(groups));

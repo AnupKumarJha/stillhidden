@@ -4,7 +4,7 @@
   "description": "You blurred the rare animals before publishing the survey. Check whether somebody can still find them.",
   "license": "Apache-2.0",
   "author": "Anup Kumar Jha",
-  "homepage": "https://github.com/AnupKumarJha/stillhidden#readme",
+  "homepage": "https://stillhidden.vercel.app/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/AnupKumarJha/stillhidden.git"
@@ -13,7 +13,7 @@
   "keywords": [],
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19.0"
   },
   "bin": {
     "stillhidden": "./bin/cli.js"

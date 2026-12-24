@@ -2,6 +2,8 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 
+import { notices } from './notices.mjs';
+
 const quiet = process.argv.includes('--quiet');
 let esbuild;
 try {
@@ -12,6 +14,7 @@ try {
 }
 mkdirSync('lib', { recursive: true });
 mkdirSync('bin', { recursive: true });
+notices('lib');
 const shared = {
   bundle: true,
   platform: 'node',
