@@ -84,7 +84,7 @@ export const en = {
   dates: 'Time / day / month / year / withheld',
   unchanged: 'No measured leak',
   costs: 'Precision after repair',
-  after: ['same as copy 1', 'March 2026', 'withheld', 'removed'],
+  after: 'After repair',
   left: 'Findings remain',
   print: 'Print the report',
   report: 'This report contains no places.',

@@ -85,7 +85,7 @@ export const es: typeof en = {
   dates: 'Hora / día / mes / año / oculto',
   unchanged: 'Sin fuga medida',
   costs: 'Precisión tras corregir',
-  after: ['igual que la copia 1', 'marzo de 2026', 'no publicada', 'eliminada'],
+  after: 'Después de corregir',
   left: 'Quedan hallazgos',
   print: 'Imprimir el informe',
   report: 'Este informe no contiene ubicaciones.',

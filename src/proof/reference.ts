@@ -1,7 +1,10 @@
+import { applyPlan, openSurvey } from '../core/index.ts';
 import { axis, scan } from '../core/internal/coordinates.ts';
 import { diagonal, dist, levels, type Point, toSquare } from '../core/internal/geo.ts';
 import { distanceError, heading, offset } from '../core/internal/locality.ts';
-import { BAND, fromMgrs, toUtm } from '../core/internal/projection.ts';
+import { fromMgrs, toUtm, utmBand } from '../core/internal/projection.ts';
+import { get, state } from '../core/internal/read/survey.ts';
+import { fileOf } from '../core/internal/read/table.ts';
 import { required } from '../core/internal/required.ts';
 import cross from './data/crosscheck.ts';
 import { rng } from './plant.ts';
@@ -66,10 +69,42 @@ export function geo(i: number) {
         }),
     );
   const u = toUtm(51.500721, -0.12443);
-  return i === 19 ? u.e : u.zone + required(BAND[Math.floor((51.500721 + 80) / 8)]);
+  return i === 19 ? u.e : u.zone + utmBand(51.500721);
 }
 export function blur(i: number) {
   if (!i) return levels.join(', ');
+  if (i === 1) {
+    const s = openSurvey([
+      fileOf(
+        'ala.csv',
+        'species,decimalLatitude,decimalLongitude\nhidden,-35.12345,146.67890\nopen,-35.0,146.0',
+      ),
+    ]);
+    const cleaned = openSurvey(
+      applyPlan(s, 'leave-out', { sensitive: ['hidden'], level: 0.1, salt: 'ala' }).files,
+    );
+    const row = state(cleaned).rows.find((r) => r.species === 'hidden');
+    return row
+      ? [
+          get(state(cleaned).main, row.cells, 'decimalLatitude'),
+          get(state(cleaned).main, row.cells, 'decimalLongitude'),
+        ].join(', ')
+      : ', ';
+  }
+  if (i === 5) {
+    const s = openSurvey([
+      fileOf(
+        'ala.csv',
+        'species,decimalLatitude,decimalLongitude\nhidden,-35.0,146.0\nopen,-35.29187,149.100137',
+      ),
+    ]);
+    const cleaned = openSurvey(
+      applyPlan(s, 'links', { sensitive: ['hidden'], level: 0.1, salt: 'ala' }).files,
+    );
+    const f = state(cleaned),
+      row = required(f.rows.find((r) => r.species === 'open'));
+    return [get(f.main, row.cells, 'decimalLatitude'), get(f.main, row.cells, 'decimalLongitude')].join(', ');
+  }
   if (i <= 6) {
     const [a, b, rule] = required(
       [
@@ -81,9 +116,8 @@ export function blur(i: number) {
         [-35.276771, 149.112539, 1],
       ][i - 1],
     ) as [number, number, number];
-    const p =
-      rule < 0 ? ['', ''] : rule ? Object.values(toSquare(a, b, required(levels[rule]))).slice(0, 2) : [a, b];
-    return p.join(', ');
+    const sq = toSquare(a, b, required(levels[rule]));
+    return [sq.latitude, sq.longitude].join(', ');
   }
   if (i === 7) return (dist(-0.1, 0, 0.1, 0) * dist(0, 0, 0, 0.2)) / 1e6;
   const r = rng(20261224);

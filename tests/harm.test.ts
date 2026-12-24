@@ -175,7 +175,7 @@ it('harm-4b duplicated hidden rows and 30+ row surveys cannot be probed as a med
   );
   expect(() => api.checkSurvey(survey, { original: badOrig, sensitive: ['hidden'] })).toThrow();
 });
-it('harm-3 and harm-6 refuse bulk inputs and never promise protection', () => {
+it('harm-3 and harm-6 refuse bulk inputs and never promise protection', async () => {
   const f = fileOf('one.csv', 'a,b\nx,y');
   expect(() => api.openSurvey([f, { ...f, name: 'two.csv' }])).toThrow();
   expect(() => api.openSurvey([{ ...f, name: 'https://example.org/test.csv' }])).toThrow();
@@ -184,6 +184,16 @@ it('harm-3 and harm-6 refuse bulk inputs and never promise protection', () => {
     expect(api.writeReport(api.checkSurvey(s, options), { language, format: 'text' })).not.toMatch(
       /\b(safe|secure|anonymous|guarantee|seguro|anónimo|garantiza)\b/i,
     );
+  const { en } = await import('../src/web/text/en.ts');
+  const { es } = await import('../src/web/text/es.ts');
+  expect(Object.keys(es).sort()).toEqual(Object.keys(en).sort());
+  for (const dict of [en, es]) {
+    expect(typeof dict.after).toBe('string');
+    for (const [k, v] of Object.entries(dict)) {
+      const text = Array.isArray(v) ? v.join(' ') : v;
+      expect(text, k).not.toMatch(/\b(safe|secure|anonymous|guarantee|seguro|anónimo|garantiza)\b/i);
+    }
+  }
 });
 it('redacts headers and normalized digits without losing the rest of the note', () => {
   for (const point of ['-१२.४५५५१, -११८.६४४०१', '-١٢.٤٥٥٥١, -١١٨.٦٤٤٠١', '−12.45551, −118.64401']) {

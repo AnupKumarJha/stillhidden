@@ -81,7 +81,9 @@ function Comparisons({ rows }: { rows: Row[] }) {
           r.actual ?? '—',
           c.tolerance ?? 0,
           <a href={c.source.url} target="_blank" rel="noreferrer">
-            {c.source.title} · {c.source.where}
+            {c.source.where.startsWith(c.source.title)
+              ? c.source.where
+              : `${c.source.title} · ${c.source.where}`}
           </a>,
         ];
       })}

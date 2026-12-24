@@ -284,8 +284,15 @@ add(
   '0.05 km: one decimal. Ours 0.0976',
   () => blurredAgain(50, 0.5505 * Math.sqrt(Math.PI / 2)).aroundThePlace,
 );
-add('avg-03', 'A hundred copies are ten times closer', 'CWM', 'CWM Discussion', 10, 0, '0', () =>
-  Math.sqrt(100),
+add(
+  'avg-03',
+  'A hundred copies are ten times closer',
+  'CWM',
+  'CWM Discussion',
+  10,
+  0,
+  '0',
+  () => (blurredAgain(1, 1000).aroundThePlace / blurredAgain(10, 1000).aroundThePlace) ** 2,
 );
 add(
   'avg-04',

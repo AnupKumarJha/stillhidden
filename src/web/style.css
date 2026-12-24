@@ -798,6 +798,7 @@ td {
   .draft,
   .map,
   .resultHead .map,
+  .plansSection,
   .plans,
   .questions,
   .nest,
@@ -808,6 +809,9 @@ td {
   .fix,
   .notice:not(#survey) {
     display: none;
+  }
+  .alarm {
+    padding: 0;
   }
   .resultHead {
     display: block;

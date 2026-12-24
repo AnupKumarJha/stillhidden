@@ -25,7 +25,7 @@ function Plans({ plans, send }: { plans: Plan[]; send: Send }) {
     ...plans.flatMap((p) => [p.squareBefore ?? 0, p.squareAfter ?? 0, p.closestAfter ?? 0]),
   );
   return (
-    <>
+    <div class="plansSection">
       <h3>{t.repairs}</h3>
       <p>
         {t.suggest} {t['too-much']}
@@ -74,9 +74,9 @@ function Plans({ plans, send }: { plans: Plan[]; send: Send }) {
                 {Object.values(p.dates).join(' / ')}
               </p>
               <p>
-                {t.others} · {p.otherRowsChanged}
+                {t.others}: {p.otherRowsChanged}
                 <br />
-                {t.out} · {p.rowsLeftOut}
+                {t.out}: {p.rowsLeftOut}
               </p>
               <button type="button" onClick={() => send({ action: 'apply', plan: p.name })}>
                 {t.choose}
@@ -84,7 +84,7 @@ function Plans({ plans, send }: { plans: Plan[]; send: Send }) {
             </article>
           ))}
       </div>
-    </>
+    </div>
   );
 }
 function Table({ rows }: { rows: Finding[] }) {
@@ -160,11 +160,7 @@ export function Results({
       <h3>{t.thief}</h3>
       <p>
         {test
-          ? t['thief-2'].replace('{n}', String(test.tested)).replace('{d}', distance(test.half)) +
-            ' ' +
-            t.nine +
-            ' · ' +
-            distance(test.nineInTen)
+          ? `${t['thief-2'].replace('{n}', String(test.tested)).replace('{d}', distance(test.half))} ${t.nine}: ${distance(test.nineInTen)}.`
           : t.small}
       </p>
       <div class="actions">

@@ -198,7 +198,7 @@ export function outcome(r: CheckResult, l: Language) {
   const n = r.detectors.filter((x) => x.ran).length;
   return r.outcome === 'leaks-found'
     ? l === 'es'
-      ? `Fugas en ${r.rowsWithLeaks} de ${r.sensitiveRows} filas y/o en archivos asociados.`
+      ? `Fugas en ${r.rowsWithLeaks} de ${r.sensitiveRows} filas o en archivos asociados.`
       : `Leaks in ${r.rowsWithLeaks} of ${r.sensitiveRows} rows or associated files.`
     : l === 'es'
       ? `Estas ${n} revisiones no encontraron ninguna fuga.`
