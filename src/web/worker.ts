@@ -17,6 +17,7 @@ import {
 } from '../core/index.ts';
 import { zip } from '../core/internal/read/archive.ts';
 import { selection, state } from '../core/internal/read/survey.ts';
+import { required } from '../core/internal/required.ts';
 export type Request = {
   action: 'open' | 'check' | 'plans' | 'apply' | 'level' | 'report';
   files?: File[];
@@ -50,7 +51,7 @@ async function read(files: File[] = []) {
 const send = (message: Response) => postMessage(message);
 const progress: Progress = (stage, n, m) => send({ progress: [stage, n, m] });
 function blob(files: readonly InputFile[]) {
-  return new Blob([new Uint8Array(files.length === 1 ? files[0]!.bytes : zip(files))]);
+  return new Blob([new Uint8Array(files.length === 1 ? required(files[0]).bytes : zip(files))]);
 }
 let survey: Survey,
   options: PlanOptions,
@@ -67,7 +68,7 @@ self.onmessage = async ({ data: r }: { data: Request }) => {
       return;
     }
     if (r.action === 'level') {
-      send({ level: selection(state(survey), { sensitive: r.sensitive! }).level });
+      send({ level: selection(state(survey), { sensitive: required(r.sensitive) }).level });
       return;
     }
     if (r.action === 'check') {
@@ -77,7 +78,7 @@ self.onmessage = async ({ data: r }: { data: Request }) => {
       });
       options = {
         salt: crypto.getRandomValues(new Uint32Array(6)).join('-'),
-        sensitive: r.sensitive!,
+        sensitive: required(r.sensitive),
         level: r.level,
         roundHeights: r.round,
         onProgress: progress,
@@ -93,15 +94,16 @@ self.onmessage = async ({ data: r }: { data: Request }) => {
       return;
     }
     if (r.action === 'report') {
-      send({ report: new Blob([writeReport(result, { format: 'text', language: r.lang! })]) });
+      send({ report: new Blob([writeReport(result, { format: 'text', language: required(r.lang) })]) });
       return;
     }
-    const output = applyPlan(survey, r.plan!, options);
-    const ext = output.files.length === 1 ? output.files[0]!.name.split('.').at(-1)! : 'zip';
+    const output = applyPlan(survey, required(r.plan), options);
+    const ext =
+      output.files.length === 1 ? (required(output.files[0]).name.split('.').at(-1) ?? 'zip') : 'zip';
     result = output.recheck;
     send({
       result,
-      downloads: output.files.length ? { ['survey.' + ext]: blob(output.files) } : {},
+      downloads: output.files.length ? { [`survey.${ext}`]: blob(output.files) } : {},
       note: blob(output.note),
       key: output.privateKey ? blob([output.privateKey]) : undefined,
     });

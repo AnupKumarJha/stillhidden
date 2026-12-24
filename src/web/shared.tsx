@@ -11,13 +11,13 @@ export const distance = (d: number | null) => (d === null ? '—' : formatDistan
 export function Navigation({ proof = false }: { proof?: boolean }) {
   return (
     <nav>
-      <a class="brand" href={'./?lang=' + l}>
+      <a class="brand" href={`./?lang=${l}`}>
         <img alt="" width="26" height="26" src="./icon.svg" />
         Still Hidden
       </a>
-      <a href={proof ? './?lang=' + l + '#survey' : '#survey'}>{t.check}</a>
-      {!proof && <a href={'./proof?lang=' + l}>{t.proof}</a>}
-      <a lang={l === 'es' ? 'en' : 'es'} href={'?lang=' + (l === 'es' ? 'en' : 'es')}>
+      <a href={proof ? `./?lang=${l}#survey` : '#survey'}>{t.check}</a>
+      {!proof && <a href={`./proof?lang=${l}`}>{t.proof}</a>}
+      <a lang={l === 'es' ? 'en' : 'es'} href={`?lang=${l === 'es' ? 'en' : 'es'}`}>
         {t.language}
       </a>
     </nav>

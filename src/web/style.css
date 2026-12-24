@@ -42,6 +42,75 @@ body {
     400 17px / 1.45 Overpass,
     sans-serif;
 }
+h2,
+h3,
+h4,
+strong,
+b {
+  font-weight: 800;
+}
+h3 {
+  margin: 24px 0 6px;
+  font-size: 21px;
+  line-height: 1.2;
+}
+h4 {
+  font-size: 18px;
+  margin: 6px 0;
+}
+button,
+input,
+select {
+  font: inherit;
+  max-width: 100%;
+  color: inherit;
+  min-height: 44px;
+  accent-color: var(--link);
+}
+button,
+select,
+input[type="search"],
+input::file-selector-button {
+  background: var(--notice);
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  padding: 9px 14px;
+  color: var(--link);
+  font-weight: 600;
+  cursor: pointer;
+}
+button.primary {
+  color: #fff;
+  background: #0f4a2f;
+  border-color: #0f4a2f;
+}
+@media (prefers-color-scheme: dark) {
+  button.primary {
+    color: var(--ink);
+    border-color: var(--link);
+  }
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.plans button {
+  margin-top: auto;
+}
+a {
+  color: var(--link);
+  text-underline-offset: 4px;
+  font-weight: 600;
+}
+td a {
+  display: inline-block;
+  min-height: 44px;
+}
+footer p,
+.notice p {
+  max-width: 68ch;
+  margin: 6px 0 14px;
+}
 .board {
   position: relative;
   background: var(--board);
@@ -280,11 +349,6 @@ nav a,
   min-height: 44px;
   align-items: center;
 }
-a {
-  color: var(--link);
-  text-underline-offset: 4px;
-  font-weight: 600;
-}
 .brand {
   font-size: 21px;
   text-decoration: none;
@@ -295,6 +359,17 @@ a {
 }
 .frame img {
   height: auto;
+}
+.strip button:disabled {
+  cursor: default;
+  color: #ccc;
+}
+.strip button:focus-visible {
+  outline: 3px solid var(--paint);
+  outline-offset: -4px;
+}
+button:not(:disabled):hover {
+  box-shadow: inset 0 -3px currentColor;
 }
 .strip button:not(:disabled):hover {
   box-shadow: inset 0 -4px var(--paint);
@@ -307,10 +382,6 @@ a {
   margin-right: 6px;
   background: currentColor;
 }
-.strip button:disabled {
-  cursor: default;
-  color: #ccc;
-}
 .moon {
   display: inline-block;
   width: 12px;
@@ -320,14 +391,14 @@ a {
   margin-right: 6px;
   vertical-align: middle;
 }
+.big {
+  font-variant-numeric: tabular-nums;
+}
 .map .big,
 .map .sc {
   background: var(--deep);
   padding: 4px 8px;
   border-radius: 3px;
-}
-.big {
-  font-variant-numeric: tabular-nums;
 }
 .ring {
   transition: r 0.6s ease-in-out;
@@ -362,11 +433,6 @@ a {
 .notice h2 {
   font-size: 26px;
 }
-.notice p,
-footer p {
-  max-width: 68ch;
-  margin: 6px 0 14px;
-}
 .open {
   justify-content: space-between;
 }
@@ -375,61 +441,6 @@ footer p {
   color: var(--ink2);
   margin-top: 6px;
 }
-h2,
-h3,
-h4,
-strong,
-b {
-  font-weight: 800;
-}
-h3 {
-  margin: 24px 0 6px;
-  font-size: 21px;
-  line-height: 1.2;
-}
-h4 {
-  font-size: 18px;
-  margin: 6px 0;
-}
-button,
-input,
-select {
-  font: inherit;
-  max-width: 100%;
-  color: inherit;
-  min-height: 44px;
-  accent-color: var(--link);
-}
-button,
-select,
-input[type="search"],
-input::file-selector-button {
-  background: var(--notice);
-  border: 1px solid var(--edge);
-  border-radius: 7px;
-  padding: 9px 14px;
-  color: var(--link);
-  font-weight: 600;
-  cursor: pointer;
-}
-button.primary {
-  color: #fff;
-  background: #0f4a2f;
-  border-color: #0f4a2f;
-}
-@media (prefers-color-scheme: dark) {
-  button.primary {
-    color: var(--ink);
-    border-color: var(--link);
-  }
-}
-button:not(:disabled):hover {
-  box-shadow: inset 0 -3px currentColor;
-}
-button:disabled {
-  opacity: 0.65;
-  cursor: default;
-}
 :focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
@@ -437,10 +448,6 @@ button:disabled {
 .board :focus-visible {
   outline: 3px solid var(--paint);
   outline-offset: 2px;
-}
-.strip button:focus-visible {
-  outline: 3px solid var(--paint);
-  outline-offset: -4px;
 }
 #survey:focus {
   outline: none;
@@ -509,9 +516,6 @@ input[type="search"] {
   border-top: 2px solid var(--edge);
   display: flex;
   flex-direction: column;
-}
-.plans button {
-  margin-top: auto;
 }
 .plans svg {
   width: 90px;
@@ -587,10 +591,6 @@ td {
   vertical-align: top;
   overflow-wrap: anywhere;
   max-width: 32ch;
-}
-td a {
-  display: inline-block;
-  min-height: 44px;
 }
 .print {
   display: none;
@@ -788,29 +788,32 @@ td a {
     padding: 0;
     border-top: 3px solid #0f4a2f;
   }
+  .notice {
+    padding: 0;
+  }
   nav,
   footer,
   .open,
   .board,
   .draft,
   .map,
+  .resultHead .map,
   .plans,
   .questions,
   .nest,
   .actions,
   button,
   .alarm button,
+  button.primary,
+  .fix,
   .notice:not(#survey) {
-    display: none !important;
+    display: none;
   }
   .resultHead {
     display: block;
   }
   .print {
     display: block;
-  }
-  .notice {
-    padding: 0;
   }
   details::details-content {
     content-visibility: visible;

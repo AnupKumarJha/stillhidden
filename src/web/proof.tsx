@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import benchmark from '../../docs/benchmark.json';
+import { required } from '../core/internal/required.ts';
 import type { Result } from '../proof/harness.ts';
 import { Bolts, Footer, l, Navigation, t } from './shared.tsx';
 import { claims, sections } from './text/proof-es.ts';
@@ -62,11 +63,11 @@ function Comparisons({ rows }: { rows: Row[] }) {
       header={['ID', t.claim, t.published, t.ours, '±', t.source]}
       rows={rows.map((r) => {
         const c = r.check,
-          group = c.id.split('-')[0]!,
+          group = required(c.id.split('-')[0]),
           index = Number(c.id.split('-')[1]) - 1;
         const claim = es
           ? group === 'sym'
-            ? 'Detectar ' + c.claim.slice(7)
+            ? `Detectar ${c.claim.slice(7)}`
             : claims[group]?.[index]
           : c.claim;
         return [
@@ -234,4 +235,4 @@ function Proof() {
     </>
   );
 }
-render(<Proof />, document.getElementById('app')!);
+render(<Proof />, required(document.getElementById('app')));

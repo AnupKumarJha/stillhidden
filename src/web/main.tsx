@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { blurredAgain } from '../core/index.ts';
+import { required } from '../core/internal/required.ts';
 import { illustrate } from '../proof/demo.ts';
 import { Grid } from './grid.tsx';
 import { Bolts, distance, Footer, l, Navigation, t } from './shared.tsx';
@@ -23,8 +24,8 @@ function Demonstration() {
       string
     >
   )[view.clue];
-  const fields = [t.copy2[0]!, t.time, t.station, t.photo];
-  const values = fixed ? [t.ch1, t.day, t.ch2, t.ch3] : [t.copy2[1]!, '04:12', 'ST 07', 'GPS'];
+  const fields = [required(t.copy2[0]), t.time, t.station, t.photo];
+  const values = fixed ? [t.ch1, t.day, t.ch2, t.ch3] : [required(t.copy2[1]), '04:12', 'ST 07', 'GPS'];
   return (
     <section class="board">
       <Bolts />
@@ -97,7 +98,7 @@ function Nest() {
           <div key={x} class="legend">
             <i />
             {x}
-            <strong>{distance(values[i]!)}</strong>
+            <strong>{distance(required(values[i]))}</strong>
           </div>
         ))}
         <p>{t.fixed}</p>
@@ -131,4 +132,4 @@ function App() {
     </>
   );
 }
-render(<App />, document.getElementById('app')!);
+render(<App />, required(document.getElementById('app')));

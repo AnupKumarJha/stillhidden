@@ -1,4 +1,5 @@
 import type { CheckResult, Finding, Plan, PlanName } from '../core/index.ts';
+import { required } from '../core/internal/required.ts';
 import { limitations, outcome, reasonText, repairText } from '../core/report.ts';
 import { Grid } from './grid.tsx';
 import { distance, l, t } from './shared.tsx';
@@ -87,7 +88,7 @@ function Plans({ plans, send }: { plans: Plan[]; send: Send }) {
   );
 }
 function Table({ rows }: { rows: Finding[] }) {
-  const f = rows[0]!;
+  const f = required(rows[0]);
   return (
     <details class="finding">
       <summary>
@@ -196,7 +197,7 @@ export function Results({
                 {t['save-copy']}
               </button>
             ))}
-            <button type="button" onClick={() => download(saved.note!, 'treatment.zip')}>
+            <button type="button" onClick={() => download(required(saved.note), 'treatment.zip')}>
               {t['save-note']}
             </button>
           </div>
@@ -204,7 +205,7 @@ export function Results({
             <button
               type="button"
               class="alarm"
-              onClick={() => download(saved.key!, 'PRIVATE-identifiers.csv')}
+              onClick={() => download(required(saved.key), 'PRIVATE-identifiers.csv')}
             >
               {t['save-key']}
             </button>
