@@ -6,8 +6,7 @@ body:
     attributes:
       value: "**Never paste rows, places or dataset names here.**"
   - type: textarea
-    attributes:
-      { label: What you entered, description: Paste values or attach a file. Remove anything personal first. }
+    attributes: { label: What you entered, description: Use invented values. Do not attach a survey. }
     validations: { required: true }
   - type: textarea
     attributes: { label: What it said }

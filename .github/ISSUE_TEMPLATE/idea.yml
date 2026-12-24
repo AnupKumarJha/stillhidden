@@ -7,12 +7,8 @@ body:
       value: "**Never paste rows, places or dataset names here.**"
   - type: textarea
     attributes:
-      {
-        label: What were you trying to do,
-        description: The real task,
-        where,
-        and with what phone or computer.,
-      }
+      label: What were you trying to do
+      description: Describe the workflow and device without naming the site or survey.
     validations: { required: true }
   - type: textarea
     attributes: { label: What got in the way }

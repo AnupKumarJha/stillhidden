@@ -63,3 +63,7 @@ On unlinked controls the surroundings check still flagged 252 of 874, including 
 ## Where the evidence is thin
 
 The common species come from contributors who released observations under CC0 and often walk in towns and parks. Trapping grids, herbaria and marine surveys may behave differently. Estimates were tested on common species and inventions, never on a real sensitive species. Written places, JPEG metadata, locality wording and older copies have planted tests but no real-world miss rate. Spanish and Portuguese directions were tried on invented examples. The Symbiota planting checks field detection, not a measured rate on every kind of collection. No domain expert has reviewed the tool.
+
+## Local timing
+
+After the build, run `node scripts/performance.mjs`. One laptop run of the regular invented station layout took 1.53 s for 20,000 rows and 11.43 s for 200,000 rows including 8,000 marked rows. These figures include parsing and checking, exclude repairs, and depend on hardware and distribution. Physical phone performance has not been established.

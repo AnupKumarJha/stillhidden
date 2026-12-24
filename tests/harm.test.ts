@@ -113,3 +113,36 @@ it('harm-3 and harm-6 refuse bulk inputs and never promise protection', () => {
       /\b(safe|secure|anonymous|guarantee|seguro|anónimo|garantiza)\b/i,
     );
 });
+it('redacts headers and normalized digits without losing the rest of the note', () => {
+  for (const point of ['-१२.४५५५१, -११८.६४४०१', '-١٢.٤٥٥٥١, -١١٨.٦٤٤٠١', '−12.45551, −118.64401']) {
+    const s = api.openSurvey([
+      fileOf(
+        'survey.csv',
+        `id,species,lat,lon,accuracy,"geo:-12.45551,-118.64401"\na,hidden,-12.4,-118.7,15500,"start ${point} end"\n`,
+      ),
+    ]);
+    const opts = { sensitive: ['hidden'], level: 0.1 as const, salt: 'demo' };
+    const result = api.checkSurvey(s, opts);
+    expect(result.findings.filter((f) => f.reason === 'written')).toHaveLength(2);
+    expect(JSON.stringify(result)).not.toContain('12.45551');
+    const a = api.applyPlan(s, 'links', opts);
+    const text = new TextDecoder().decode(a.files[0]!.bytes);
+    expect(text).toContain('start [position withheld] end');
+    expect(text).not.toContain('12.45551');
+    expect(a.recheck.outcome).toBe('no-leak-found');
+  }
+});
+it('no inferred centroid goes into the repaired files', () => {
+  const s = api.openSurvey([
+    fileOf(
+      'table.csv',
+      'id,species,lat,lon,accuracy\na,hidden,-12.4,-118.7,15500\na,hidden,-12.44,-118.72,15500',
+    ),
+  ]);
+  const opts = { sensitive: ['hidden'], level: 0.1 as const, salt: 'example' };
+  expect(api.checkSurvey(s, opts).findings.some((f) => f.reason === 'repeat')).toBe(true);
+  for (const plan of api.planRepairs(s, opts)) {
+    const result = api.applyPlan(s, plan.name, opts);
+    expect(new TextDecoder().decode(result.files[0]!.bytes)).not.toMatch(/-12\.42|-118\.71/);
+  }
+});

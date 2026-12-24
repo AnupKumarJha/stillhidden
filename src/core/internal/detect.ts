@@ -1,4 +1,4 @@
-import { scan } from './coordinates.ts';
+import { digits, scan } from './coordinates.ts';
 import { between, diagonal, overlap, type Point, typical } from './geo.ts';
 import { type Evidence, group } from './links.ts';
 import { offset } from './locality.ts';
@@ -47,6 +47,18 @@ function repeated(rows: Row[], side: number) {
   return { p, w, nine: Math.sqrt((2 * Math.log(10) * variance) / n) };
 }
 export function inspect(f: State, hidden: Row[], open: Row[], level: number, out: Evidence[], older?: State) {
+  for (const table of f.tables) {
+    for (const [index, h] of table.headers.entries())
+      if (scan(h).length)
+        out.push({
+          row: null,
+          d: 1,
+          keys: ['column ' + (index + 1)],
+          reason: 'written',
+          fix: 'redact',
+          severity: 'leak',
+        });
+  }
   const old = older ? match(f, older) : new Map<Row, Row>();
   const val = (r: Row, k: string) => value(f, r, k);
   const pics = new Map<string, Row[]>(),
@@ -158,7 +170,7 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
     for (const [i, text] of r.cells.entries()) {
       if (!text) continue;
       const key = f.main.keys[i]!;
-      if (!coords.includes(key) && /\d/.test(text)) {
+      if (!coords.includes(key) && /[\d०-९٠-٩۰-۹]/.test(text)) {
         for (const hit of scan(text)) {
           const p: Point = [hit.lat, hit.lon],
             d = r.p ? between(p, r.p) : Infinity;
@@ -175,7 +187,7 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
             break;
           }
         }
-        const loc = offset(text);
+        const loc = offset(digits(text));
         if (loc) add(6, 'offset', [key], 'cut', loc.half, undefined, loc.half <= 0.5 * g ? 'leak' : 'look');
       }
       if (/\/\/\/\w+\.\w+\.\w+/.test(text)) add(1, 'words', [key], 'review', undefined, undefined, 'look');
@@ -247,7 +259,7 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
   for (const file of f.files) {
     if (f.pictures.has(base(file.name))) continue;
     const extra = !f.tables.some((t) => t.name === file.name);
-    const content = extra ? new TextDecoder().decode(file.bytes) : '';
+    const content = extra && /\.(txt|json|xml)$/i.test(file.name) ? new TextDecoder().decode(file.bytes) : '';
     if (scan(file.name).length || (content && scan(content).length))
       out.push({ row: null, d: 1, keys: ['metadata'], reason: 'written', fix: 'redact', severity: 'leak' });
   }

@@ -16,3 +16,13 @@ describe('proof checks', () => {
     });
   }
 });
+it('uses the displayed counts in the README', async () => {
+  const { readFileSync } = await import('node:fs');
+  const rows = readFileSync('README.md', 'utf8')
+    .split('\n')
+    .filter((l) => l.startsWith('|'))
+    .map((l) => l.split('|').map((c) => c.trim()));
+  const totals = rows.find((row) => row[1] === 'Total');
+  expect(totals?.slice(2, 6)).toEqual(['107', '103', '4', '0']);
+  expect(groups.flatMap((g) => g.checks).filter((c) => c.knownDifference)).toHaveLength(4);
+});

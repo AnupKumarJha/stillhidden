@@ -11,7 +11,7 @@ import {
   type Survey,
 } from '../types.ts';
 import { examine } from './check.ts';
-import { axis, scan } from './coordinates.ts';
+import { axis, digits, scan } from './coordinates.ts';
 import { match, value } from './detect.ts';
 import { levels, med, toSquare } from './geo.ts';
 import type { Evidence } from './links.ts';
@@ -55,9 +55,16 @@ function grid(t: Table, r: string[], level: Level) {
   set(t, r, 'coordinateUncertaintyInMeters', String(sq.uncertainty + Math.ceil(u)));
 }
 function redact(s: string) {
+  // Normalisation preserves one UTF-16 unit per input character. Use the
+  // original spans so the surrounding language survives unchanged.
+  const normal = digits(s).replaceAll('_', ' ');
   let out = s;
-  for (const m of scan(s)) out = out.replaceAll(m.text, '[position withheld]');
-  return out === s && scan(s).length ? '[position withheld]' : out;
+  for (const hit of scan(s)) {
+    const start = normal.indexOf(hit.text);
+    if (start < 0) return '[position withheld]';
+    out = out.replaceAll(s.slice(start, start + hit.text.length), '[position withheld]');
+  }
+  return scan(out).length ? '[position withheld]' : out;
 }
 function camera(tables: Table[], hidden: Row[], drop: boolean, level: Level) {
   const [t, d, m] = tables as [Table, Table, Table];
@@ -276,6 +283,10 @@ function perform(s: Survey, name: PlanName, o: Options) {
       if (table.meta) table.rows = table.rows.filter((r) => !removed.has(get(table, r, 'coreid')));
       for (const row of table.rows)
         for (const [i, v] of row.entries()) if (scan(v).length) row[i] = redact(v);
+    }
+    for (const table of tables) {
+      table.headers = table.headers.map((h, i) => (scan(h).length ? 'column ' + (i + 1) : h));
+      table.skip = table.skip.map((line) => line.map(redact));
     }
     files = tables
       .map(serialize)
