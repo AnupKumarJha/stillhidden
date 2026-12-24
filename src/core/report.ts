@@ -1,0 +1,238 @@
+import { csv } from './internal/read/table.ts';
+import type {
+  CheckResult,
+  Finding,
+  Language,
+  NotCheckedCode,
+  Problem,
+  ProblemCode,
+  ReasonCode,
+  RepairCode,
+} from './types.ts';
+
+type Pair = [string, string];
+const problems: Record<ProblemCode, Pair> = {
+  'encoding-guessed': ['Read as Windows-1252. Check the accents.', 'Se usó Windows-1252. Revisa las tildes.'],
+  width: [
+    'Unequal column counts. Review the separators.',
+    'Hay filas de distinto ancho. Revisa los separadores.',
+  ],
+  'second-header': ['A second heading was skipped.', 'Se omitió un segundo encabezado.'],
+  position: [
+    'Missing or invalid position. Check the units and range.',
+    'Falta la posición o es incorrecta. Revisa las unidades y los límites.',
+  ],
+  swapped: [
+    'Latitude and longitude seem reversed. Exchange the columns and reopen.',
+    'Parece que la latitud y la longitud están invertidas. Intercambia las columnas y vuelve a abrir.',
+  ],
+  'date-contradiction': [
+    'Dates disagree. The event date took precedence.',
+    'Las fechas no coinciden. Se usó la del evento.',
+  ],
+  'date-order': ['Choose day or month first.', 'Elige si va primero el día o el mes.'],
+  'mixed-order': [
+    'Date orders conflict. Use year-month-day throughout.',
+    'Hay fechas en distinto orden. Usa año-mes-día en todas las filas.',
+  ],
+  clock: ['Compared local times as written.', 'Se compararon horas locales tal como aparecen.'],
+  empty: ['Include a header and at least one record.', 'Incluye un encabezado y al menos un registro.'],
+  format: [
+    'Use a table or JPEG. In Excel choose Save as, CSV UTF-8.',
+    'Usa una tabla o JPEG. En Excel elige Guardar como, CSV UTF-8.',
+  ],
+  package: [
+    'Check the package manifest and its local tables.',
+    'Revisa el descriptor del paquete y sus tablas locales.',
+  ],
+  size: [
+    'Split by year. Limit 200,000 rows, 300 MB text or 5,000 photos. Check ZIP expansion.',
+    'Divide por año. Máximo de 200 000 filas, 300 MB de texto o 5000 fotos. Revisa el tamaño del ZIP.',
+  ],
+  one: ['One dataset at a time.', 'Elige un solo conjunto de datos.'],
+  original: [
+    'This does not look like the original of this file. Check the IDs.',
+    'No parece el original de este archivo. Revisa los identificadores.',
+  ],
+  selection: [
+    'Choose a species in the file or mark all rows.',
+    'Elige una especie del archivo o marca todas las filas.',
+  ],
+  jpeg: [
+    'Cannot read a photograph. Remove it and inspect it separately.',
+    'No se puede leer una foto. Retírala y revísala por separado.',
+  ],
+  option: [
+    'Check the options and choose a new output folder.',
+    'Revisa las opciones y elige una carpeta nueva.',
+  ],
+  date: ['Could not read a date. Use year-month-day.', 'No se pudo leer una fecha. Usa año-mes-día.'],
+  path: ['Use local files with simple names.', 'Usa archivos locales con nombres sencillos.'],
+  repair: [
+    'Links remain after ten passes. Withhold the rows for review.',
+    'Quedan vínculos tras diez pasadas. Retira las filas para revisarlas.',
+  ],
+};
+const reasons: Record<ReasonCode, Pair> = {
+  written: [
+    'A field or file name contains a position.',
+    'Un campo o nombre de archivo contiene una posición.',
+  ],
+  words: [
+    'A three-word address may identify the place.',
+    'Una dirección de tres palabras puede identificar el lugar.',
+  ],
+  equal: ['Other rows with this value show a place.', 'Otras filas con este valor muestran un lugar.'],
+  order: ['Nearby serial numbers connect records.', 'Los números consecutivos vinculan registros.'],
+  'row-order': [
+    'Rows on either side show where the team worked.',
+    'Las filas contiguas muestran dónde trabajó el equipo.',
+  ],
+  gap: [
+    'A gap in the sequence can reveal an omission.',
+    'Un salto en la secuencia puede revelar una omisión.',
+  ],
+  time: [
+    'A nearby observation in time shows a place.',
+    'Una observación cercana en el tiempo muestra un lugar.',
+  ],
+  period: [
+    'Other observations in this period show a place.',
+    'Otras observaciones del período muestran un lugar.',
+  ],
+  repeat: [
+    'Averaging different blurs can get this close or closer.',
+    'El promedio de varios desplazamientos puede acercarse tanto o más.',
+  ],
+  precision: [
+    'The coordinate is finer than the chosen blur.',
+    'La coordenada es más precisa que el nivel elegido.',
+  ],
+  uncertainty: [
+    'The uncertainty is smaller than half the grid diagonal.',
+    'La incertidumbre es menor que media diagonal de la celda.',
+  ],
+  surroundings: [
+    'Other records cluster in a small area.',
+    'Otros registros se concentran en un área pequeña.',
+  ],
+  photo: ['The photograph or its name contains a position.', 'La foto o su nombre contiene una posición.'],
+  unmatched: [
+    'A photo with a position has no matching sensitive row.',
+    'Una foto con posición no tiene fila sensible asociada.',
+  ],
+  offset: [
+    'Distance and direction narrow the search. Place size is excluded.',
+    'La distancia y el rumbo acotan la búsqueda. Se excluye el tamaño del lugar.',
+  ],
+  height: [
+    'Exact height may help. We have no terrain model.',
+    'La altura exacta puede ayudar. No hay modelo del terreno.',
+  ],
+  place: [
+    'Some locality names occur on hidden rows alone.',
+    'Algunas localidades aparecen solo en filas ocultas.',
+  ],
+  older: [
+    'Already public. Ask the portal to withdraw the older copy.',
+    'Ya es público. Pide al portal que retire la copia anterior.',
+  ],
+  deployment: ['The camera deployment gives away the place.', 'La ubicación de la cámara revela el lugar.'],
+  overlap: ['Two versions narrow the possible area.', 'Dos versiones reducen el área posible.'],
+};
+const missing: Record<NotCheckedCode, Pair> = {
+  terrain: ['terrain and reserve boundaries', 'terreno y límites de reservas'],
+  outside: ['outside knowledge', 'información externa'],
+  pixels: ['signs and text in pictures', 'señales y texto en fotos'],
+  missing: ['missing photographs', 'fotos ausentes'],
+  unreadable: ['unreadable pictures', 'fotos ilegibles'],
+  unsupported: ['other media', 'otros medios'],
+  'private-distance': ['individual private distances withheld', 'distancias privadas individuales omitidas'],
+  'unmatched-original': ['unmatched originals', 'originales sin pareja'],
+  'no-photo': ['no photographs supplied', 'sin fotos'],
+  'no-open': ['no other row shows a place', 'ninguna otra fila muestra un lugar'],
+  'no-older': ['no previous file', 'sin copia anterior'],
+  'no-table': ['no survey table', 'sin tabla'],
+};
+const repairs: Record<RepairCode, Pair> = {
+  redact: ['Remove position', 'Quitar posición'],
+  cut: ['Withhold field', 'Ocultar campo'],
+  move: ['Move rows', 'Mover filas'],
+  reduce: ['Reduce date precision', 'Reducir precisión de fecha'],
+  reuse: ['Use one blur', 'Usar un solo desplazamiento'],
+  grid: ['Review grid size', 'Revisar cuadrícula'],
+  strip: ['Remove metadata', 'Quitar metadatos'],
+  round: ['Round height', 'Redondear altura'],
+  withdraw: ['Request withdrawal', 'Solicitar retirada'],
+  review: ['Review manually', 'Revisar a mano'],
+};
+const word = (pair: Pair, l: Language) => pair[l === 'es' ? 1 : 0];
+export const repairText = (f: Finding, l: Language) => word(repairs[f.repair ?? 'review'], l);
+export const explainProblem = (p: Problem, l: Language) =>
+  word(problems[p.code], l) + (p.rows?.length ? ' (' + p.rows.slice(0, 20).join(', ') + ')' : '');
+export const reasonText = (f: Finding, l: Language) => word(reasons[f.reason], l);
+export const explainFinding = (f: Finding, l: Language) =>
+  [
+    f.row ? (l === 'es' ? 'Fila ' : 'Row ') + f.row : '',
+    f.columns.join(', '),
+    reasonText(f, l),
+    repairText(f, l),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+export const limitations = (r: CheckResult, l: Language) =>
+  (l === 'es' ? 'No se revisó — ' : 'Not checked — ') +
+  r.notChecked.map((x) => word(missing[x.code], l) + (x.count ? ' (' + x.count + ')' : '')).join(', ') +
+  '.';
+export function formatDistance(m: number, l: Language) {
+  if (!Number.isFinite(m) || m < 0) return '—';
+  const n =
+    m >= 10000
+      ? String(Math.round(m / 1000))
+      : m >= 1000
+        ? (m / 1000).toFixed(1)
+        : String(Number(m.toPrecision(2)));
+  return (l === 'es' ? n.replace('.', ',') : n) + (m >= 1000 ? ' km' : ' m');
+}
+export function outcome(r: CheckResult, l: Language) {
+  const n = r.detectors.filter((x) => x.ran).length;
+  return r.outcome === 'leaks-found'
+    ? l === 'es'
+      ? `Fugas en ${r.rowsWithLeaks} de ${r.sensitiveRows} filas y/o en archivos asociados.`
+      : `Leaks in ${r.rowsWithLeaks} of ${r.sensitiveRows} rows or associated files.`
+    : l === 'es'
+      ? `Estas ${n} revisiones no encontraron ninguna fuga.`
+      : `These ${n} checks found no leak.`;
+}
+export function writeReport(
+  r: CheckResult,
+  o: { format: 'json' | 'csv' | 'text'; language: Language; nameSpecies?: boolean },
+) {
+  const l = o.language;
+  if (o.format === 'json') return JSON.stringify(r, null, 2);
+  if (o.format === 'csv')
+    return csv([
+      ['row', 'columns', 'severity', 'within_m', 'usually_m', 'reason', 'repair', 'limits', 'version'],
+      ...(r.findings.length
+        ? r.findings.map((x) => [
+            String(x.row ?? ''),
+            x.columns.join(' '),
+            x.severity,
+            String(x.within ?? ''),
+            String(x.usuallyWithin ?? ''),
+            reasonText(x, l),
+            repairText(x, l),
+            limitations(r, l),
+            r.toolVersion,
+          ])
+        : [['', '', '', '', '', outcome(r, l), '', limitations(r, l), r.toolVersion]]),
+    ]);
+  return [
+    'Still Hidden ' + r.toolVersion,
+    outcome(r, l),
+    limitations(r, l),
+    ...r.findings.map((x) =>
+      [x.severity, x.within === null ? '—' : formatDistance(x.within, l), explainFinding(x, l)].join(' · '),
+    ),
+  ].join('\n');
+}

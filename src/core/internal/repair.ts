@@ -264,7 +264,9 @@ function perform(s: Survey, name: PlanName, o: Options) {
       for (const row of table.rows)
         for (const [i, v] of row.entries()) if (scan(v).length) row[i] = redact(v);
     }
-    files = tables.map(serialize).map(file=>scan(file.name).length?{...file,name:'survey.csv'}:file);
+    files = tables
+      .map(serialize)
+      .map((file) => (scan(file.name).length ? { ...file, name: 'survey.csv' } : file));
     for (const file of f.files) {
       if (tables.some((t) => t.name === file.name)) continue;
       const n = base(file.name),
@@ -294,8 +296,8 @@ function perform(s: Survey, name: PlanName, o: Options) {
       break;
     }
     const after = openSurvey(files, f.opts);
-    current = examine(after,{sensitive:o.sensitive,level,older:o.older},drop)
-    if(drop)break
+    current = examine(after, { sensitive: o.sensitive, level, older: o.older }, drop);
+    if (drop) break;
     if (!current.evidence.some((e) => e.severity !== 'look' && !e.public && e.reason !== 'surroundings'))
       break;
     if (cam) break;

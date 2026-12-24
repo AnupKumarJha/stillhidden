@@ -12,9 +12,9 @@ import { between, med } from './geo.ts';
 import { type Evidence, links } from './links.ts';
 import { label, selection, state, verified } from './read/survey.ts';
 export const rasd = 'http://rs.gbif.org/vocabulary/dwc/rasd/';
-export function examine(survey: Survey, o: CheckOptions, removed=false) {
+export function examine(survey: Survey, o: CheckOptions, removed = false) {
   const f = state(survey),
-    { hidden, level } = removed?{hidden:[],level:o.level??0.1}:selection(f, o),
+    { hidden, level } = removed ? { hidden: [], level: o.level ?? 0.1 } : selection(f, o),
     set = new Set(hidden),
     open = f.rows.filter((r) => !set.has(r) && r.p);
   const original = o.original ? verified(survey, o.original, hidden) : null;
