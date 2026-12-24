@@ -20,6 +20,7 @@ import { base, zip } from './read/archive.ts';
 import { get, openSurvey, type Row, state } from './read/survey.ts';
 import { csv, fileOf, serialize, type Table } from './read/table.ts';
 export const hash = (s: string) => bytesToHex(sha256(new TextEncoder().encode(s)));
+const revealingPath = (name: string) => name.split('/').some((part) => scan(part).length);
 const plans: PlanName[] = ['links', 'links-wider', 'links-neighbours', 'leave-out'];
 type Options = PlanOptions & { date?: string; organisation?: string };
 const clone = (t: Table) => ({
@@ -166,7 +167,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
       }
       if (rekey) {
         const key = hash(o.salt + id).slice(0, 16);
-        keyPairs.push([id, key]);
+        if (!scan(id).length) keyPairs.push([id, key]);
         set(t, cells, 'occurrenceID', key);
       }
       if (!held.has(r)) {
@@ -290,7 +291,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
     }
     files = tables
       .map(serialize)
-      .map((file) => (scan(file.name).length ? { ...file, name: 'survey.csv' } : file));
+      .map((file) => (revealingPath(file.name) ? { ...file, name: 'survey.csv' } : file));
     for (const file of f.files) {
       if (tables.some((t) => t.name === file.name)) continue;
       const n = base(file.name),
@@ -299,9 +300,21 @@ function perform(s: Survey, name: PlanName, o: Options) {
         if (drop && (omitted.has(n) || !f.rows.length || (retained && !retained.has(n)))) continue;
         if (!pic.clean) throw new InputProblem('jpeg');
         if (passes === 1) cleaned++;
-        files.push({ name: scan(n).length ? 'image-' + files.length + '.jpg' : file.name, bytes: pic.clean });
+        files.push({
+          name: revealingPath(file.name) ? 'image-' + files.length + '.jpg' : file.name,
+          bytes: pic.clean,
+        });
       } else if (/\.(xml|json|txt)$/i.test(n))
-        files.push(fileOf(file.name, redact(new TextDecoder().decode(file.bytes))));
+        files.push(
+          fileOf(
+            revealingPath(file.name)
+              ? scan(n).length
+                ? 'metadata-' + files.length + '.' + n.split('.').at(-1)
+                : n
+              : file.name,
+            redact(new TextDecoder().decode(file.bytes)),
+          ),
+        );
     }
     if ((!t.rows.length && f.rows.length) || !files.length) {
       current = {

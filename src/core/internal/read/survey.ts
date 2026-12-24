@@ -8,7 +8,7 @@ import {
   type Problem,
   type Survey,
 } from '../../types.ts';
-import { axis, scan } from '../coordinates.ts';
+import { axis, digits, scan } from '../coordinates.ts';
 import { between, diagonal, levels, type Point } from '../geo.ts';
 import { base, metadata, unpack, validate } from './archive.ts';
 import { order, type Stamp, stamp } from './date.ts';
@@ -44,8 +44,8 @@ export const state = (s: Survey) => {
 export const get = (t: Table, r: string[], k: string) => r[t.keys.indexOf(k)]?.trim() ?? '';
 export const usable = (s: string) => (s.startsWith('[') ? '' : s);
 export const label = (s: string) =>
-  scan(s).length || /\d{4,}|[<>@\r\n]|^\s*[+\-=]|\d+[.,]\d{2,}/.test(s) ? '[field]' : s.slice(0, 160);
-export const width = (s: string) => 10 ** -(s.split(/[.,]/)[1]?.match(/^\d+/)?.[0].length ?? 0);
+  scan(s).length || /\d{4,}|[<>@\r\n]|^\s*[+\-=]|\d+[.,]\d{2,}/.test(digits(s)) ? '[field]' : s.slice(0, 160);
+export const width = (s: string) => 10 ** -(digits(s).split(/[.,]/)[1]?.match(/^\d+/)?.[0].length ?? 0);
 export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}): Survey {
   if (!input.length) throw new InputProblem('empty');
   const zipped = input.length === 1 && /\.zip$/i.test(input[0]!.name);

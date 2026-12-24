@@ -257,10 +257,11 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
       });
   }
   for (const file of f.files) {
-    if (f.pictures.has(base(file.name))) continue;
+    if (f.pictures.has(base(file.name)) && !scan(file.name.split('/').slice(0, -1).join(' ')).length)
+      continue;
     const extra = !f.tables.some((t) => t.name === file.name);
     const content = extra && /\.(txt|json|xml)$/i.test(file.name) ? new TextDecoder().decode(file.bytes) : '';
-    if (scan(file.name).length || (content && scan(content).length))
+    if (file.name.split('/').some((part) => scan(part).length) || (content && scan(content).length))
       out.push({ row: null, d: 1, keys: ['metadata'], reason: 'written', fix: 'redact', severity: 'leak' });
   }
   for (const t of f.tables.slice(1)) {

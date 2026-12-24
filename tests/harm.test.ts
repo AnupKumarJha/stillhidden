@@ -146,3 +146,14 @@ it('no inferred centroid goes into the repaired files', () => {
     expect(new TextDecoder().decode(result.files[0]!.bytes)).not.toMatch(/-12\.42|-118\.71/);
   }
 });
+it('checks an enclosing photo folder even when the image itself is clean', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = api.openSurvey([
+    { name: '-12.45551,-118.64401/site.jpg', bytes: readFileSync('data/photos/no-metadata.jpg') },
+  ]);
+  const opts = { sensitive: 'all' as const, salt: 'test' };
+  expect(api.checkSurvey(s, opts).outcome).toBe('leaks-found');
+  const cleaned = api.applyPlan(s, 'links', opts);
+  expect(cleaned.files[0]?.name).toBe('image-0.jpg');
+  expect(cleaned.recheck.outcome).toBe('no-leak-found');
+});
