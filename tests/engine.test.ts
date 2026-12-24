@@ -173,3 +173,46 @@ for (let k = 0; k < 16; k++)
   });
 it('repaired demo returns to original blur', () =>
   expect(illustrate(15, true).distance).toBe(illustrate(0).distance));
+
+describe('link and blur boundaries', () => {
+  it('requires six distinct copies before inferring a fixed square', () => {
+    const copies = (n: number) =>
+      table(
+        'species,locationID,lat,lon,accuracy\n' +
+          Array.from({ length: n }, (_, i) =>
+            ['hidden', 'same', -12.41 - i / 1000, -118.63 - i / 1000, 15500].join(','),
+          ).join('\n'),
+      );
+    for (const n of [5, 6]) {
+      const repeats = checkSurvey(copies(n), o).findings.filter((x) => x.reason === 'repeat');
+      expect(repeats).toHaveLength(n === 5 ? 5 : 0);
+    }
+  });
+  it('does not treat a label shared by 90% of local observations as a link', () => {
+    const rows = Array.from({ length: 10 }, (_, i) =>
+      ['open', i === 9 ? 'other' : 'common', -12.4 - i / 10000, -118.7, 20].join(','),
+    );
+    const s = table(
+      'species,locationID,lat,lon,accuracy\nhidden,common,-12.4,-118.7,15000\n' + rows.join('\n'),
+    );
+    expect(checkSurvey(s, o).findings.some((x) => x.reason === 'equal')).toBe(false);
+  });
+  it('does not infer a tight surrounding area from two distant clusters', () => {
+    const rows = Array.from({ length: 20 }, (_, i) =>
+      ['open', i % 2 ? -12.445 : -12.355, -118.7, 20].join(','),
+    );
+    const s = table('species,lat,lon,accuracy\nhidden,-12.4,-118.7,8000\n' + rows.join('\n'));
+    expect(checkSurvey(s, o).findings.some((x) => x.reason === 'surroundings')).toBe(false);
+  });
+  it('flags a single missing number, but ignores a complete series', () => {
+    for (const gap of [true, false]) {
+      const rows = Array.from({ length: 9 }, (_, i) =>
+        ['open', 'AA' + (gap && i > 3 ? i + 1 : i), -12.4 - i / 10000, -118.7, 20].join(','),
+      );
+      const s = table(
+        'species,recordNumber,lat,lon,accuracy\nhidden,other,-12.4,-118.7,8000\n' + rows.join('\n'),
+      );
+      expect(checkSurvey(s, o).findings.some((x) => x.reason === 'gap')).toBe(gap);
+    }
+  });
+});

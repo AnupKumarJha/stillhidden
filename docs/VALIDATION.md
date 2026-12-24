@@ -67,3 +67,7 @@ The common species come from contributors who released observations under CC0 an
 ## Local timing
 
 After the build, run `node scripts/performance.mjs`. One laptop run of the regular invented station layout took 1.53 s for 20,000 rows and 11.43 s for 200,000 rows including 8,000 marked rows. These figures include parsing and checking, exclude repairs, and depend on hardware and distribution. Physical phone performance has not been established.
+
+## Local misuse exercise
+
+A ten-minute exercise used invented records, the browser including print and page source, worker messages, command output, exported notes and reports, and the public library. These probes found no inferred coordinates in those results. Three input clues survived in early versions of the cleaned exports. One was in a column name, one used Devanagari digits in a note, and one was in a photo directory name. They are now regression cases. Nine intact JPEG fixtures decoded in Chrome after metadata removal with the same displayed sizes. The tenth fixture is deliberately truncated. Results from this exercise cannot rule out other disclosures or repeated probing.

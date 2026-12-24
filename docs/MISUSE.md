@@ -39,3 +39,7 @@ Stop. Do not publish the finding, post a screenshot, name the dataset in an issu
 ## Reporting a way round the guard
 
 Follow [SECURITY.md](../SECURITY.md) and use GitHub private vulnerability reporting. Reproduce the problem with invented records. Describe the interface, the version and what was visible. Never attach real observations or credentials.
+
+## What travels with a download
+
+A repaired survey can still contain the open observations you supplied, including their exact positions. These may deserve protection too. The private identifier file links old identifiers with replacements and omits identifiers recognized as coordinate pairs. Keep that file separate. A report is a different download and does not contain cleaned records. Review every file inside an archive before deciding who may receive it.
