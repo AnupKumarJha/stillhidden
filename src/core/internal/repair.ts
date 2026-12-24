@@ -4,108 +4,24 @@ import {
   type Cleaned,
   type InputFile,
   InputProblem,
-  type Level,
   type Plan,
   type PlanName,
   type PlanOptions,
   type Survey,
 } from '../types.ts';
 import { examine } from './check.ts';
-import { axis, digits, scan } from './coordinates.ts';
+import { scan } from './coordinates.ts';
 import { match, value } from './detect.ts';
+import { camera, clone, grid, redact, reduce, set, writeCopy } from './edits.ts';
 import { levels, med, toSquare } from './geo.ts';
 import type { Evidence } from './links.ts';
 import { type Change, note } from './note.ts';
 import { base, zip } from './read/archive.ts';
 import { get, openSurvey, type Row, state } from './read/survey.ts';
-import { csv, fileOf, serialize, type Table } from './read/table.ts';
+import { csv, fileOf } from './read/table.ts';
 export const hash = (s: string) => bytesToHex(sha256(new TextEncoder().encode(s)));
-const revealingPath = (name: string) => name.split('/').some((part) => scan(part).length);
 const plans: PlanName[] = ['links', 'links-wider', 'links-neighbours', 'leave-out'];
 type Options = PlanOptions & { date?: string; organisation?: string };
-const clone = (t: Table) => ({
-  ...t,
-  headers: [...t.headers],
-  keys: [...t.keys],
-  rows: t.rows.map((r) => r.slice()),
-});
-const set = (t: Table, r: string[], k: string, v: string) => {
-  let i = t.keys.indexOf(k);
-  if (i < 0) {
-    if (
-      t.meta ||
-      !['coordinateUncertaintyInMeters', 'informationWithheld', 'dataGeneralizations'].includes(k)
-    )
-      return;
-    i = t.keys.length;
-    t.keys.push(k);
-    t.headers.push(k);
-    for (const row of t.rows) row.push('');
-  }
-  r[i] = v;
-};
-function grid(t: Table, r: string[], level: Level) {
-  const a = axis(get(t, r, 'decimalLatitude')),
-    b = axis(get(t, r, 'decimalLongitude'));
-  if (!Number.isFinite(a + b) || !(a || b)) return;
-  if (Number(get(t, r, 'coordinateUncertaintyInMeters')) >= toSquare(a, b, level).uncertainty) return;
-  const sq = toSquare(a, b, level);
-  const u = Number(get(t, r, 'coordinateUncertaintyInMeters')) || 0;
-  set(t, r, 'decimalLatitude', sq.latitude);
-  set(t, r, 'decimalLongitude', sq.longitude);
-  set(t, r, 'coordinateUncertaintyInMeters', String(sq.uncertainty + Math.ceil(u)));
-}
-function redact(s: string) {
-  // Normalisation preserves one UTF-16 unit per input character. Use the
-  // original spans so the surrounding language survives unchanged.
-  const normal = digits(s).replaceAll('_', ' ');
-  let out = s;
-  for (const hit of scan(s)) {
-    const start = normal.indexOf(hit.text);
-    if (start < 0) return '[position withheld]';
-    out = out.replaceAll(s.slice(start, start + hit.text.length), '[position withheld]');
-  }
-  return scan(out).length ? '[position withheld]' : out;
-}
-function camera(tables: Table[], hidden: Row[], drop: boolean, level: Level) {
-  const [t, d, m] = tables as [Table, Table, Table];
-  const dep = new Set(hidden.map((r) => get(t, r.cells, 'deploymentID')));
-  if (drop) {
-    const ids = new Set(t.rows.map((r) => get(t, r, 'mediaID')).filter(Boolean)),
-      events = new Set(t.rows.map((r) => get(t, r, 'eventID')).filter(Boolean));
-    m.rows = m.rows.filter((r) => ids.has(get(m, r, 'mediaID')) || events.has(get(m, r, 'eventID')));
-    const used = new Set(t.rows.map((r) => get(t, r, 'deploymentID')));
-    d.rows = d.rows.filter((r) => used.has(get(d, r, 'deploymentID')));
-  } else {
-    for (const table of tables)
-      for (const r of table.rows)
-        if (dep.has(get(table, r, 'deploymentID'))) {
-          if (table === d) {
-            grid(table, r, level);
-            set(table, r, 'locationID', '[withheld]');
-          }
-          table.headers.forEach((k, i) => {
-            if (
-              /^(locationName|deploymentStart|deploymentEnd|timestamp|eventStart|eventEnd|exifData)$/i.test(k)
-            )
-              r[i] = '';
-          });
-        }
-  }
-  return new Set(m.rows.map((r) => base(get(m, r, 'associatedMedia'))));
-}
-function reduce(t: Table, c: string[], r: Row) {
-  const d = r.date,
-    rec = get(t, c, 'recordedBy');
-  if (d.precision !== 'instant' && rec && rec !== '[withheld]') {
-    set(t, c, 'recordedBy', '[withheld]');
-    return;
-  }
-  const iso = d.iso.slice(0, { instant: 10, day: 7, month: 4, year: 0, withheld: 0 }[d.precision]);
-  for (const k of ['eventTime', 'startDayOfYear', 'endDayOfYear', 'eventEnd']) set(t, c, k, '');
-  for (const k of ['eventDate', 'verbatimEventDate']) if (get(t, c, k)) set(t, c, k, iso);
-  for (const [i, k] of ['year', 'month', 'day'].entries()) set(t, c, k, iso.split('-')[i] ?? '');
-}
 function perform(s: Survey, name: PlanName, o: Options) {
   if (!plans.includes(name) || !o.salt) throw new InputProblem('option');
   const start = examine(s, o),
@@ -280,42 +196,9 @@ function perform(s: Survey, name: PlanName, o: Options) {
           !held.has(r) && hidden.some((h) => value(f, h, 'deploymentID') === value(f, r, 'deploymentID')),
       ).length;
     }
-    for (const table of tables.slice(1)) {
-      if (table.meta) table.rows = table.rows.filter((r) => !removed.has(get(table, r, 'coreid')));
-      for (const row of table.rows)
-        for (const [i, v] of row.entries()) if (scan(v).length) row[i] = redact(v);
-    }
-    for (const table of tables) {
-      table.headers = table.headers.map((h, i) => (scan(h).length ? 'column ' + (i + 1) : h));
-      table.skip = table.skip.map((line) => line.map(redact));
-    }
-    files = tables
-      .map(serialize)
-      .map((file) => (revealingPath(file.name) ? { ...file, name: 'survey.csv' } : file));
-    for (const file of f.files) {
-      if (tables.some((t) => t.name === file.name)) continue;
-      const n = base(file.name),
-        pic = f.pictures.get(n);
-      if (pic) {
-        if (drop && (omitted.has(n) || !f.rows.length || (retained && !retained.has(n)))) continue;
-        if (!pic.clean) throw new InputProblem('jpeg');
-        if (passes === 1) cleaned++;
-        files.push({
-          name: revealingPath(file.name) ? 'image-' + files.length + '.jpg' : file.name,
-          bytes: pic.clean,
-        });
-      } else if (/\.(xml|json|txt)$/i.test(n))
-        files.push(
-          fileOf(
-            revealingPath(file.name)
-              ? scan(n).length
-                ? 'metadata-' + files.length + '.' + n.split('.').at(-1)
-                : n
-              : file.name,
-            redact(new TextDecoder().decode(file.bytes)),
-          ),
-        );
-    }
+    const copy = writeCopy(f, tables, drop, removed, omitted, retained);
+    files = copy.files;
+    if (passes === 1) cleaned = copy.cleaned;
     if ((!t.rows.length && f.rows.length) || !files.length) {
       current = {
         ...start,

@@ -1,5 +1,6 @@
 import type { DetectorNumber, Finding, ReasonCode, RepairCode, SelfTest, Severity } from '../types.ts';
-import { between, diagonal, med, middle, type Point, pct, typical } from './geo.ts';
+import { between, med, type Point, pct } from './geo.ts';
+import { centre, group, lower, neighbourhood, precision, thin } from './neighbourhood.ts';
 import { type Row, type State, usable } from './read/survey.ts';
 export type Evidence = {
   row: Row | null;
@@ -15,23 +16,6 @@ export type Evidence = {
   basis?: Finding['basis'];
   public?: boolean;
 };
-export function group<T>(items: T[], key: (x: T) => string) {
-  const map = new Map<string, T[]>();
-  for (const item of items) {
-    const k = key(item);
-    if (!k) continue;
-    let list = map.get(k);
-    if (!list) {
-      list = [];
-      map.set(k, list);
-    }
-    list.push(item);
-  }
-  return map;
-}
-export function thin<T>(a: T[], n: number) {
-  return a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.floor((i * a.length) / n)]!);
-}
 const fallback = [
   [14, 51, 134],
   [44, 115, 244],
@@ -46,94 +30,9 @@ export const skip =
   /^(decimalLatitude|decimalLongitude|coordinateUncertaintyInMeters|scientificName|eventTime|eventDate|verbatimEventDate|day|month|year|dataGeneralizations|informationWithheld)$/;
 type Guess = { helpers: Row[]; gap?: number };
 type Trial = { e: number[]; floor: number[]; values: Set<string> };
-const centre = (rows: Row[]) => middle(rows.map((r) => r.p!));
-const precision = (r: Row) => r.u || Math.max(1, r.precision / 2);
 export function links(f: State, hidden: Row[], open: Row[], side: number, out: Evidence[]) {
   let self: SelfTest | null = null;
-  const grid = group(open, (r) => Math.floor(r.p![0] / side) + '/' + Math.floor(r.p![1] / side));
-  const published = new Set(hidden);
-  const cache = new Map<string, Row[]>();
-  function region(r: Row) {
-    if (!r.p) return open;
-    const raw = published.has(r),
-      [a, b] = raw ? r.p : (r.p.map((x) => Math.round(x / side) * side) as Point);
-    const key = a + '/' + b;
-    let found = cache.get(key);
-    if (!found) {
-      found = [];
-      const rad = diagonal(a, side) * 0.5;
-      const span = Math.min(180 / side, Math.ceil(1 / Math.cos((a * Math.PI) / 180)));
-      if (span > 8 || Math.abs(b) > 180 - side * span)
-        found = open.filter((j) => between([a, b], j.p!) <= rad);
-      else
-        for (let y = -1; y <= 1; y++)
-          for (let x = -span; x <= span; x++) {
-            const list = grid.get(Math.floor(a / side) + y + '/' + (Math.floor(b / side) + x));
-            if (list) for (const j of list) if (between([a, b], j.p!) <= rad) found.push(j);
-          }
-      if (cache.size > 1200) cache.clear();
-      cache.set(key, found);
-    }
-    return found;
-  }
-  const floor = new Map<Row, number>(),
-    trials = thin(open, 600);
-  const base = (r: Row) => typical(r.p?.[0] ?? 20, side);
-  function baseline(r: Row) {
-    const cached = floor.get(r);
-    if (cached !== undefined) return cached;
-    const rows = thin(
-      region(r).filter((j) => j !== r),
-      300,
-    );
-    const n = rows.length ? between(r.p!, centre(rows)) : base(r);
-    floor.set(r, n);
-    return n;
-  }
-  const spreads = new Map<string, { w: number; nine: number; q: number; p: Point }>();
-  for (const r of hidden) {
-    if (!r.p) {
-      floor.set(r, Infinity);
-      continue;
-    }
-    const js = region(r);
-    if (js.length < 3) {
-      floor.set(r, base(r));
-      continue;
-    }
-    const key = r.p.join('/');
-    let stats = spreads.get(key);
-    if (!stats) {
-      const sample = thin(js, 200),
-        p = centre(sample),
-        errors = sample.map((j) => between(p, j.p!));
-      const min = med(sample.map(precision));
-      stats = {
-        w: Math.max(1, min, med(errors)),
-        nine: Math.max(min, pct(errors, 0.9)),
-        q: pct(errors, 0.75),
-        p,
-      };
-      spreads.set(key, stats);
-    }
-    floor.set(r, Math.min(base(r), stats.w));
-    if (stats.w <= 0.5 * base(r) && stats.q <= base(r))
-      out.push({
-        row: r,
-        d: 4,
-        reason: 'surroundings',
-        keys: [],
-        fix: 'grid',
-        severity: 'leak',
-        count: js.length,
-        ...stats,
-      });
-  }
-  const nearby = (r: Row, j: Row) => {
-    if (!r.p) return true;
-    const c = published.has(r) ? r.p : (r.p.map((x) => Math.round(x / side) * side) as Point);
-    return between(c, j.p!) <= diagonal(c[0], side) * 0.625;
-  };
+  const { floor, trials, base, baseline, nearby, region } = neighbourhood(hidden, open, side, out);
   const best = new Map<Row, Evidence>();
   function run(
     reason: ReasonCode,
@@ -355,14 +254,4 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
   }
   out.push(...best.values());
   return self;
-}
-function lower<T>(a: T[], value: (x: T) => number, n: number) {
-  let l = 0,
-    h = a.length;
-  while (l < h) {
-    const m = (l + h) >> 1;
-    if (value(a[m]!) < n) l = m + 1;
-    else h = m;
-  }
-  return l;
 }

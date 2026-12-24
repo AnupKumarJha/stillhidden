@@ -1,5 +1,5 @@
 import { med, middle, type Point } from '../core/internal/geo.ts';
-import { group } from '../core/internal/links.ts';
+import { group } from '../core/internal/neighbourhood.ts';
 import frozen from './data/frozen.ts';
 
 function calculate() {

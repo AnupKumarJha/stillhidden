@@ -1,7 +1,8 @@
 import { digits, scan } from './coordinates.ts';
 import { between, diagonal, overlap, type Point, typical } from './geo.ts';
-import { type Evidence, group } from './links.ts';
+import type { Evidence } from './links.ts';
 import { offset } from './locality.ts';
+import { group } from './neighbourhood.ts';
 import { base } from './read/archive.ts';
 import type { Row, State } from './read/survey.ts';
 import { get, usable, width } from './read/survey.ts';
