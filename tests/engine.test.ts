@@ -8,8 +8,10 @@ import {
   planRepairs,
   toSquare,
 } from '../src/core/index.ts';
-import { dist } from '../src/core/internal/geo.ts';
-import { fromUtm, toUtm } from '../src/core/internal/projection.ts';
+import { axis, scan } from '../src/core/internal/coordinates.ts';
+import { dist, overlap, typical } from '../src/core/internal/geo.ts';
+import { offset } from '../src/core/internal/locality.ts';
+import { fromMgrs, fromUtm, toUtm, utmBand } from '../src/core/internal/projection.ts';
 import { zip } from '../src/core/internal/read/archive.ts';
 import { stamp } from '../src/core/internal/read/date.ts';
 import { jpeg } from '../src/core/internal/read/jpeg.ts';
@@ -215,5 +217,182 @@ describe('link and blur boundaries', () => {
       );
       expect(checkSurvey(s, o).findings.some((x) => x.reason === 'gap')).toBe(gap);
     }
+  });
+});
+
+describe('geometry, parsing, locality, JPEG and package regressions', () => {
+  it('handles overlap across the date line and near poles, and polar typical()', () => {
+    const dl = overlap([
+      { p: [0, 179.95], side: 0, r: 15000 },
+      { p: [0, -179.95], side: 0, r: 15000 },
+    ]);
+    expect(dl).not.toBeNull();
+    expect(Math.abs(Math.abs(required(dl).centre[1]) - 180)).toBeLessThan(0.05);
+    const dlSq = overlap([
+      { p: [0, 179.95], side: 0.2, r: 0 },
+      { p: [0, -179.95], side: 0.2, r: 0 },
+    ]);
+    expect(dlSq).not.toBeNull();
+    const pole = overlap([
+      { p: [89.95, 0], side: 0, r: 15000 },
+      { p: [89.95, 180], side: 0, r: 15000 },
+    ]);
+    expect(pole).not.toBeNull();
+    expect(dist(90, 0, ...required(pole).centre)).toBeLessThan(500);
+    expect(typical(90, 1)).toBeGreaterThan(1000);
+    expect(utmBand(51.500721)).toBe('U');
+    expect(fromMgrs(30, 'Z', 'AA', '1234')).toBeNull();
+    expect(fromMgrs(30, 'U', 'AZ', '1234')).toBeNull();
+    // Ellipsoidal dateline distance for < 3 deg separation (must stay accurate to < 2 m)
+    expect(Math.abs(dist(0, 179.9, 0, -179.9) - 22263.9)).toBeLessThan(2);
+  });
+
+  it('parses merged headers, units second-headers, leading-tab TSV, CR sep= and Devanagari uncertainty', () => {
+    const merged = table(
+      'Survey 2026,,,,\noccurrenceID,scientificName,decimalLatitude,decimalLongitude,eventDate\n1,hidden,4.5,-74.1,2026-03-14\n2,open,4.51,-74.11,2026-03-14',
+    );
+    expect(merged.species.map((s) => s.name)).toEqual(['hidden', 'open']);
+    expect(merged.problems.some((p) => p.code === 'second-header')).toBe(true);
+
+    const units = table(
+      'scientificName,decimalLatitude,decimalLongitude\n(species),lat (deg),lon (deg)\nhidden,4.5,-74.1\nopen,4.51,-74.11',
+    );
+    expect(units.problems.some((p) => p.code === 'second-header')).toBe(true);
+    expect(state(units).rows[0]?.p).toEqual([4.5, -74.1]);
+
+    const tsv = openSurvey([
+      fileOf('t.tsv', '\tspecies\tlat\tlon\n1\thidden\t4.5\t-74.1\n2\topen\t4.51\t-74.11'),
+    ]);
+    expect(state(tsv).rows[0]?.p).toEqual([4.5, -74.1]);
+
+    const cr = table('sep=;\rspecies;lat;lon\rhidden;4.5;-74.1\ropen;4.51;-74.11');
+    expect(state(cr).rows[0]?.p).toEqual([4.5, -74.1]);
+
+    const dev = table('species,lat,lon,uncertainty\nhidden,१२.४,−११८.७,१५५००\nopen,१२.४५,−११८.६४,३०');
+    expect(state(dev).rows[0]?.u).toBe(15500);
+    expect(state(dev).rows[1]?.u).toBe(30);
+  });
+
+  it('handles YYYY/MM/DD, abbreviated/month-first dates, UTC with blank rows, Spanish labels and hemisphere-first DMS', () => {
+    expect(stamp('2026/03/14').iso).toBe('2026-03-14');
+    expect(stamp('14 mar. 2026').iso).toBe('2026-03-14');
+    expect(stamp('March 14, 2026').iso).toBe('2026-03-14');
+    const utcMixed = table(
+      'species,lat,lon,eventDate\nhidden,4.5,-74.1,2026-03-14T10:00:00Z\nopen,4.51,-74.11,2026-03-14T05:05:00-05:00\nopen,4.52,-74.12,',
+    );
+    const r = state(utcMixed).rows;
+    expect(Math.abs(required(r[0]).date.time - required(r[1]).date.time)).toBe(5);
+    expect(scan('latitud: 4.56, longitud: -74.12')).toHaveLength(1);
+    expect(axis('N 41° 05\' 54"')).toBeCloseTo(41.0983, 4);
+  });
+
+  it('rejects common English/Spanish words in locality offsets and detects compound Spanish/Portuguese directions', () => {
+    for (const clean of [
+      '10 m on the rock',
+      '50 m en bosque seco',
+      '20 m new trail',
+      '15 m so close to river',
+      '5 km no path found',
+      '100 m es un bosque',
+    ])
+      expect(offset(clean), clean).toBeNull();
+    expect(offset('10 km noreste de Villa de Leyva')?.dir).toBe('NE');
+    expect(offset('10 km noroeste de Bogotá')?.dir).toBe('NW');
+    expect(offset('12 km suroeste de Medellín')?.dir).toBe('SW');
+    expect(offset('10 km al sureste de Leticia')?.dir).toBe('SE');
+    expect(offset('10 km a nordeste de Manaus')?.dir).toBe('NE');
+    // End-to-end Detector 6 offset locality check
+    const s = table(
+      'species,lat,lon,accuracy,locality\nhidden,4.6,-74.1,15500,5 km noreste de Villa de Leyva\nopen,4.61,-74.11,25,Sendero',
+    );
+    expect(checkSurvey(s, o).findings.some((f) => f.detector === 6 && f.reason === 'offset')).toBe(true);
+  });
+
+  it('detects older copy finer positions and redacts Camtrap DP JSON spatial without breaking JSON', () => {
+    const older = table(
+      'occurrenceID,species,lat,lon,accuracy\nR1,hidden,4.56789,-74.12345,25\nR2,open,4.6,-74.1,25',
+    );
+    const newer = table(
+      'occurrenceID,species,lat,lon,accuracy\nR1,hidden,4.6,-74.1,15500\nR2,open,4.6,-74.1,25',
+    );
+    const res = checkSurvey(newer, { ...o, older });
+    expect(res.findings.some((f) => f.detector === 7 && f.reason === 'older' && f.alreadyPublic)).toBe(true);
+
+    const dp = JSON.stringify({
+      name: 'test',
+      spatial: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-74.12345, 4.56789],
+            [-74.12345, 4.57789],
+            [-74.11345, 4.57789],
+            [-74.11345, 4.56789],
+            [-74.12345, 4.56789],
+          ],
+        ],
+      },
+      resources: [
+        { name: 'observations', path: 'observations.csv' },
+        { name: 'deployments', path: 'deployments.csv' },
+        { name: 'media', path: 'media.csv' },
+      ],
+    });
+    const camSurvey = openSurvey([
+      fileOf('datapackage.json', dp),
+      fileOf(
+        'deployments.csv',
+        'deploymentID,locationID,latitude,longitude,coordinateUncertainty\nd1,L1,4.56789,-74.12345,50\n',
+      ),
+      fileOf('media.csv', 'mediaID,deploymentID,timestamp,filePath\nm1,d1,2026-03-14T04:12:00Z,a.jpg\n'),
+      fileOf(
+        'observations.csv',
+        'observationID,deploymentID,mediaID,eventID,eventStart,scientificName\no1,d1,m1,e1,2026-03-14T04:12:00Z,hidden\no2,d1,m1,e1,2026-03-14T04:12:00Z,open\n',
+      ),
+    ]);
+    const cleaned = applyPlan(camSurvey, 'leave-out', o);
+    const outDp = new TextDecoder().decode(
+      required(cleaned.files.find((f) => f.name === 'datapackage.json')).bytes,
+    );
+    expect(() => JSON.parse(outDp)).not.toThrow();
+    expect(outDp).not.toContain('4.56789');
+  });
+
+  it('parses XMP 3-part DMS with hemisphere and detects coordinates in JPEG COM comments', () => {
+    const makeJpeg = (marker: number, payload: Uint8Array) => {
+      const len = payload.length + 2;
+      return new Uint8Array([
+        0xff,
+        0xd8,
+        0xff,
+        marker,
+        (len >> 8) & 0xff,
+        len & 0xff,
+        ...payload,
+        0xff,
+        0xda,
+        0x00,
+        0x04,
+        0x00,
+        0x00,
+        0x01,
+        0x02,
+        0xff,
+        0xd9,
+      ]);
+    };
+    const xmp = jpeg(
+      makeJpeg(
+        0xe1,
+        new TextEncoder().encode(
+          'http://ns.adobe.com/xap/1.0/\0<rdf:Description exif:GPSLatitude="12,27,19.8S" exif:GPSLongitude="118,38,38.4W"/>',
+        ),
+      ),
+    );
+    expect(xmp.point?.[0]).toBeCloseTo(-12.4555, 4);
+    expect(xmp.point?.[1]).toBeCloseTo(-118.644, 4);
+    const com = jpeg(makeJpeg(0xfe, new TextEncoder().encode('Camera at 4.5678, -74.1234')));
+    expect(com.point).toEqual([4.5678, -74.1234]);
+    expect(jpeg(required(com.clean)).point).toBeUndefined();
   });
 });

@@ -109,7 +109,7 @@ export type Table = {
 };
 export function readTable(file: InputFile, problems: Problem[], opts: OpenOptions = {}, meta?: Meta): Table {
   const { text, encoding } = decode(file.bytes, problems, meta?.enc);
-  const t = text.trimStart().replace(/^sep=.\r?\n/i, '');
+  const t = text.replace(/^(?:[ \t]*\r?\n|\r)+/, '').replace(/^sep=.[\r\n]+/i, '');
   const score = (s: string) => {
     let a: string[][];
     try {
@@ -126,12 +126,21 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
   const rows = parse(t, sep, 200002, meta?.quote),
     skip = rows.splice(0, meta?.skip ?? 1);
   if (rows.length > 200000) throw new InputProblem('size');
-  const headers = meta ? [...meta.fields] : [...(skip[0] ?? [])];
+  let headers = meta ? [...meta.fields] : [...(skip[0] ?? [])];
   if (!rows.length || (!meta && headers.length < 2)) throw new InputProblem('empty');
-  const width = rows.reduce((w, r) => Math.max(w, r.length), headers.length);
-  if (width > 4096 || width * rows.length > 12000000) throw new InputProblem('size');
   const warn = (code: Problem['code'], rows: number[]) =>
     problems.push({ file: 'input', stops: false, code, rows });
+  if (
+    !meta &&
+    rows.length > 1 &&
+    headers.every((h) => !names.has(normal(h))) &&
+    required(rows[0]).filter((c) => names.has(normal(c))).length >= 2
+  ) {
+    warn('second-header', [1]);
+    headers = [...required(rows.shift())];
+  }
+  const width = rows.reduce((w, r) => Math.max(w, r.length), headers.length);
+  if (width > 4096 || width * rows.length > 12000000) throw new InputProblem('size');
   const short: number[] = [];
   rows.forEach((r, i) => {
     if (!meta && r.length !== headers.length) short.push(i + 2);
@@ -162,8 +171,9 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
     keys.some(
       (k, i) =>
         /^decimal/.test(k) &&
-        /^[a-z ]+$/i.test(required(required(rows[0])[i])) &&
-        rows.slice(1, 5).every((r) => Number.isFinite(parseFloat(required(r[i])))),
+        Number.isNaN(parseFloat(required(required(rows[0])[i]).replace(',', '.'))) &&
+        /[a-z]/i.test(required(required(rows[0])[i])) &&
+        rows.slice(1, 5).every((r) => Number.isFinite(parseFloat(required(r[i]).replace(',', '.')))),
     )
   ) {
     warn('second-header', [2]);
@@ -204,7 +214,13 @@ export function serialize(t: Table): InputFile {
   }
   if (t.encoding === 'windows-1252') {
     const map = new TextDecoder(t.encoding).decode(Uint8Array.from({ length: 256 }, (_, i) => i));
-    return { name: t.name, bytes: Uint8Array.from(text, (c) => map.indexOf(c)) };
+    return {
+      name: t.name,
+      bytes: Uint8Array.from(text, (c) => {
+        const i = map.indexOf(c);
+        return i < 0 ? 63 : i;
+      }),
+    };
   }
   return fileOf(t.name, text);
 }

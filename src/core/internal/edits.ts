@@ -90,6 +90,34 @@ export function reduce(t: Table, c: string[], r: Row) {
   for (const [i, k] of ['year', 'month', 'day'].entries()) set(t, c, k, iso.split('-')[i] ?? '');
 }
 
+function redactJsonValue(v: unknown): unknown {
+  if (typeof v === 'string') return redact(v);
+  if (Array.isArray(v)) {
+    if (v.length >= 2 && v.every((x) => typeof x === 'number') && scan(v.join(', ')).length)
+      return '[position withheld]';
+    return v.map(redactJsonValue);
+  }
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v)) {
+      if ((k === 'spatial' || k === 'bbox') && scan(JSON.stringify(val)).length) continue;
+      out[k] = redactJsonValue(val);
+    }
+    return out;
+  }
+  return v;
+}
+function redactTextFile(name: string, text: string) {
+  if (name.toLowerCase().endsWith('.json')) {
+    try {
+      const cleaned = JSON.stringify(redactJsonValue(JSON.parse(text)), null, 2);
+      if (!scan(cleaned).length) return cleaned;
+    } catch {
+      // Fall back to plain text redaction if the file is not valid JSON.
+    }
+  }
+  return redact(text);
+}
 export function writeCopy(
   f: State,
   tables: Table[],
@@ -130,7 +158,7 @@ export function writeCopy(
               ? `metadata-${files.length}.${n.split('.').at(-1)}`
               : n
             : file.name,
-          redact(new TextDecoder().decode(file.bytes)),
+          redactTextFile(n, new TextDecoder().decode(file.bytes)),
         ),
       );
   }

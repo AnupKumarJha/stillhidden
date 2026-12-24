@@ -67,14 +67,21 @@ export function fromUtm(z: number, north: boolean, E: number, N: number): [numbe
 export const BAND = 'CDEFGHJKLMNPQRSTUVWX',
   COL = ['ABCDEFGH', 'JKLMNPQR', 'STUVWXYZ'],
   ROW = 'ABCDEFGHJKLMNPQRSTUV';
+export function utmBand(lat: number) {
+  if (lat < -80 || lat > 84) throw new RangeError('outside UTM');
+  return required(BAND[Math.min(BAND.length - 1, Math.floor((lat + 80) / 8))]);
+}
 export function fromMgrs(z: number, b: string, sq: string, d: string) {
+  const bi = BAND.indexOf(b),
+    ri = ROW.indexOf(sq.charAt(1));
+  if (bi < 0 || ri < 0 || z < 1 || z > 60) return null;
   const h = d.length / 2,
     s = 10 ** (5 - h),
     E = (required(COL[(z - 1) % 3]).indexOf(sq.charAt(0)) + 1) * 1e5 + (+d.slice(0, h) || 0) * s,
-    r = ((ROW.indexOf(sq.charAt(1)) - (z % 2 ? 0 : 5) + 20) % 20) * 1e5 + (+d.slice(h) || 0) * s;
+    r = ((ri - (z % 2 ? 0 : 5) + 20) % 20) * 1e5 + (+d.slice(h) || 0) * s;
   if (E < 1e5) return null;
   const north = b >= 'N',
-    minLat = -80 + 8 * BAND.indexOf(b),
+    minLat = -80 + 8 * bi,
     base = toUtm(minLat, z * 6 - 183, z).n;
   let N = r;
   while (N < base - 1e5) N += 2e6;

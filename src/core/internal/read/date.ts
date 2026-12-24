@@ -17,7 +17,7 @@ export function order(values: string[], choice?: OpenOptions['dateOrder']) {
     b = 0,
     c = 0;
   values.forEach((s, i) => {
-    const m = /^(\d\d?)[/-](\d\d?)[/-]\d{4}/.exec(digits(s));
+    const m = /^(\d\d?)[/-](\d\d?)[/-]\d{4}/.exec(digits(s).trim());
     if (m) {
       c = i + 2;
       if (+required(m[1]) > 12) a = c;
@@ -33,8 +33,14 @@ export function stamp(raw: string, choice?: OpenOptions['dateOrder'], utc = fals
   if (!s) return none;
   if (+s >= 20000 && +s <= 60000)
     s = new Date((+s - 25569) * 86400000).toISOString().slice(0, Number.isInteger(+s) ? 10 : 19);
-  if (/^\d{4}.*\//.test(s) && s.includes('/')) {
-    const [a, b] = s.split('/').map((x) => stamp(x, choice, utc).iso);
+  if (/^\d{4}\/\d{1,2}\/\d{1,2}(?:$|[ T])/.test(s))
+    s = s.replace(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/, '$1-$2-$3');
+  const interval = /^(\d{4}[^/]*)\/(\d{4}.*)$/.exec(s);
+  if (interval) {
+    const [a, b] = [
+      stamp(required(interval[1]), choice, utc).iso,
+      stamp(required(interval[2]), choice, utc).iso,
+    ];
     if (!a || !b) return none;
     return stamp(a.slice(0, [10, 7, 4].find((n) => a.slice(0, n) === b.slice(0, n) && a.length >= n) ?? 0));
   }
@@ -43,8 +49,12 @@ export function stamp(raw: string, choice?: OpenOptions['dateOrder'], utc = fals
       choice === 'mdy' ? `${y}-${a}-${b}` : `${y}-${b}-${a}`,
     )
     .replace(
-      /^(\d\d?)(?: de)?[ -]([a-zç]+)(?: de)?[ -](\d{4})/i,
+      /^(\d\d?)(?: de)?[ -]([a-zç]+)\.?(?: de)?[ -](\d{4})/i,
       (_, d, m, y) => `${y}-${Math.floor(months.indexOf(m.toLowerCase().slice(0, 3)) / 3) + 1}-${d}`,
+    )
+    .replace(
+      /^([a-zç]+)\.?\s+(\d\d?),?\s+(\d{4})/i,
+      (_, m, d, y) => `${y}-${Math.floor(months.indexOf(m.toLowerCase().slice(0, 3)) / 3) + 1}-${d}`,
     );
   const m =
     /^(\d{4})(?:-(\d\d?)(?:-(\d\d?)(?:[ T](\d\d?):(\d\d)(?::(\d\d)(?:\.\d+)?)?(Z|[+-]\d\d:?\d\d)?)?)?)?$/.exec(

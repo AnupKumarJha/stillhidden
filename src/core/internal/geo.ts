@@ -18,8 +18,12 @@ export function dist(a: number, b: number, c: number, d: number) {
   return Math.hypot(((N * (1 - e2)) / w) * dy, N * Math.cos(phi) * dl);
 }
 export const diagonal = (a: number, c: number) => dist(a - c / 2, 0, a + c / 2, c);
-export const typical = (a: number, c: number) =>
-  0.3989 * Math.sqrt(dist(a - c / 2, 0, a + c / 2, 0) * dist(a, 0, a, c));
+export const typical = (a: number, c: number) => {
+  const s = Math.max(-90, a - c / 2),
+    n = Math.min(90, a + c / 2),
+    mid = (s + n) / 2;
+  return 0.3989 * Math.sqrt(dist(s, 0, n, 0) * dist(mid, 0, mid, c));
+};
 export const between = (a: Point, b: Point) => dist(...a, ...b);
 export function med(v: number[]) {
   if (!v.length) return NaN;
@@ -55,7 +59,10 @@ export function blurredAgain(copies: number, first: number) {
   };
 }
 export type Area = { p: Point; side: number; r: number };
+const wrapLon = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
 export function overlap(areas: Area[]) {
+  if (!areas.length) return null;
+  const lon0 = required(areas[0]).p[1];
   let south = -90,
     north = 90,
     west = -180,
@@ -65,31 +72,46 @@ export function overlap(areas: Area[]) {
     side,
     r,
   } of areas) {
-    const dy = side ? side / 2 : r / 110574,
-      dx = side ? side / 2 : r / (111320 * Math.cos(a * rad));
+    const rel = wrapLon(b - lon0),
+      dy = side ? side / 2 : r / 110574,
+      cosA = Math.cos(a * rad);
+    const polar = Math.abs(a) + dy >= 89.9 || cosA < 1e-3;
+    const dx = polar ? 180 : side ? side / 2 : Math.min(180, r / (111320 * cosA));
     south = Math.max(south, a - dy);
     north = Math.min(north, a + dy);
-    west = Math.max(west, b - dx);
-    east = Math.min(east, b + dx);
+    if (!polar) {
+      west = Math.max(west, rel - dx);
+      east = Math.min(east, rel + dx);
+    }
   }
   if (north <= south || east <= west) return null;
   const pts: Point[] = [];
-  let x = 0,
-    y = 0;
+  let cx = 0,
+    cy = 0,
+    cz = 0;
   for (let i = 0; i < 240; i++)
     for (let j = 0; j < 240; j++) {
-      const p: Point = [
-        south + ((i + 0.5) / 240) * (north - south),
-        west + ((j + 0.5) / 240) * (east - west),
-      ];
-      if (areas.every((a) => a.side || between(p, a.p) <= a.r)) {
+      const lat = south + ((i + 0.5) / 240) * (north - south),
+        lon = wrapLon(lon0 + west + ((j + 0.5) / 240) * (east - west)),
+        p: Point = [lat, lon];
+      if (
+        areas.every((a) =>
+          a.side
+            ? Math.abs(lat - a.p[0]) <= a.side / 2 + 1e-12 &&
+              Math.abs(wrapLon(lon - a.p[1])) <= a.side / 2 + 1e-12
+            : between(p, a.p) <= a.r,
+        )
+      ) {
         pts.push(p);
-        x += p[0];
-        y += p[1];
+        const cl = Math.cos(lat * rad),
+          w = Math.max(1e-6, cl);
+        cx += w * cl * Math.cos(lon * rad);
+        cy += w * cl * Math.sin(lon * rad);
+        cz += w * Math.sin(lat * rad);
       }
     }
   if (!pts.length) return null;
-  const centre: Point = [x / pts.length, y / pts.length],
+  const centre: Point = [Math.atan2(cz, Math.hypot(cx, cy)) / rad, Math.atan2(cy, cx) / rad],
     errors = pts.map((p) => between(p, centre));
   return { centre, half: med(errors), nine: pct(errors, 0.9) };
 }

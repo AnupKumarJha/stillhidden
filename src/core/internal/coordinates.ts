@@ -125,9 +125,9 @@ export function scan(t: string) {
       m[0],
     );
   for (m of t.matchAll(
-    /lat(?:itude)?[ :=]+([+-]?\d{1,2}\.\d{2,})[° ,;]+lon(?:g(?:itude)?)?[ :=]+([+-]?\d{1,3}\.\d{2,})/gi,
+    /lat(?:itud(?:e)?)?[ :=]+([+-]?\d{1,2}[.,]\d{2,})[° ,;]+lon(?:g(?:itud(?:e)?)?)?[ :=]+([+-]?\d{1,3}[.,]\d{2,})/gi,
   ))
-    put('label', +(m[1] ?? ''), +(m[2] ?? ''), 0.5 / 10 ** dec(m[2] ?? ''), m[0]);
+    put('label', num(m[1] ?? ''), num(m[2] ?? ''), 0.5 / 10 ** dec(m[2] ?? ''), m[0]);
   return out.filter((o) =>
     o.kind === 'decimal'
       ? !/(?:weight|ratio)\s+[+-]?\d+\.\d+[,/ ]+\d+\.\d+(?:\s*(?:kg|g))?$/i.test(t) &&
@@ -144,7 +144,10 @@ export function axis(raw: string) {
   const t = digits(raw).trim().replace(',', '.').replace(/°$/, '');
   if (/^[+-]?\d+(?:\.\d+)?$/.test(t)) return Number(t);
   const m = new RegExp(`^${ANG}\\s*(${NS}|${EW})$`, 'i').exec(t);
-  return m && !(+(m[2] ?? '') >= 60 || +(m[3] ?? '') >= 60)
-    ? sgn(m[4] ?? '') * val(m[1] ?? '', m[2] ?? '', m[3] ?? '')
+  if (m && !(+(m[2] ?? '') >= 60 || +(m[3] ?? '') >= 60))
+    return sgn(m[4] ?? '') * val(m[1] ?? '', m[2] ?? '', m[3] ?? '');
+  const pre = new RegExp(`^(${NS}|${EW})\\s*${ANG}$`, 'i').exec(t);
+  return pre && !(+(pre[3] ?? '') >= 60 || +(pre[4] ?? '') >= 60)
+    ? sgn(pre[1] ?? '') * val(pre[2] ?? '', pre[3] ?? '', pre[4] ?? '')
     : NaN;
 }

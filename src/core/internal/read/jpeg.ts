@@ -17,8 +17,11 @@ function metadata(b: Uint8Array, out: Photo) {
   if (decode(b.subarray(0, 4)) !== 'Exif') {
     const s = decode(b);
     const read = (key: string) => {
-      const m = new RegExp(`${key}[=" >]+([-0-9.]+)(?:,([0-9.]+))?([NSEW]?)`).exec(s);
-      return m ? (+required(m[1]) + Number(m[2] || 0) / 60) * (/[SW]/.test(m[3] ?? '') ? -1 : 1) : NaN;
+      const m = new RegExp(`${key}[=" >]+([-0-9.]+)(?:,([0-9.]+))?(?:,([0-9.]+))?([NSEW]?)`).exec(s);
+      return m
+        ? (+required(m[1]) + Number(m[2] || 0) / 60 + Number(m[3] || 0) / 3600) *
+            (/[SW]/.test(m[4] ?? '') ? -1 : 1)
+        : NaN;
     };
     const a = read('GPSLatitude'),
       c = read('GPSLongitude');
@@ -107,6 +110,9 @@ export function jpeg(b: Uint8Array): Photo {
         if (tag === 225) {
           if (first) metadata(data, out);
           else readTrailer(out, data);
+        } else if (tag === 254 || tag === 237) {
+          const hit = scan(decode(data))[0];
+          if (hit && !out.point) out.point = [hit.lat, hit.lon];
         }
         if (tag === 218) {
           while (

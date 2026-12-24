@@ -133,9 +133,10 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
   };
   const deps = new Map<string, string[]>();
   if (pkg) for (const r of required(tables[1]).rows) deps.set(get(required(tables[1]), r, 'deploymentID'), r);
-  const dates = main.rows.map((r) => get(main, r, 'eventDate'));
+  const dates = main.rows.map((r) => get(main, r, 'eventDate')),
+    dated = dates.filter(Boolean);
   const choice = order(dates, opts.dateOrder),
-    utc = dates.every((d) => /(Z|[+-]\d\d:?\d\d)$/.test(d));
+    utc = dated.length > 0 && dated.every((d) => /(Z|[+-]\d\d:?\d\d)$/.test(d));
   if (!utc && dates.some((d) => /\d:\d/.test(d)))
     problems.push({ code: 'clock', stops: false, file: 'input' });
   const firstLine = problems.some((p) => p.code === 'second-header') ? 3 : 2;
@@ -158,7 +159,7 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
       warn('position');
       if (Math.abs(lat) > 90 && Math.abs(lat) <= 180 && Math.abs(lon) <= 90) swaps++;
     }
-    const u = Number(get(pos, record, 'coordinateUncertaintyInMeters').replace(',', '.')) || 0;
+    const u = Number(digits(get(pos, record, 'coordinateUncertaintyInMeters')).replace(',', '.')) || 0;
     if (u < 0 || !Number.isFinite(u)) throw new InputProblem('position', [line]);
     const mark = v('dataGeneralizations'),
       marked = Boolean(mark || v('informationWithheld')),
