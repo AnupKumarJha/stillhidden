@@ -69,7 +69,10 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
       pictures.set(n, pic);
       if (pic.unreadable) problems.push({ code: 'jpeg', stops: false, file: 'JPEG' });
     } else if (/\.(png|heic|webp|mov|mp4|avi)$/.test(n)) extra++;
-    else {size+=file.bytes.length; if(size>300000000) throw new InputProblem("size")}
+    else {
+      size += file.bytes.length;
+      if (size > 300000000) throw new InputProblem('size');
+    }
   }
   const find = (s: string) => {
     const f = by.get(base(s));

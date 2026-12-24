@@ -21,7 +21,7 @@ export function scan(t: string) {
       if (ok(lat, lon) && !out.some((o) => Math.abs(o.lat - lat) < 1e-4 && Math.abs(o.lon - lon) < 1e-4))
         out.push({ kind, lat, lon, half: h, text });
     };
-  let m:RegExpExecArray;
+  let m: RegExpExecArray;
   t = digits(t)
     .replaceAll('_', ' ')
     .replace(/\.(jpe?g|csv|tsv)$/i, '');

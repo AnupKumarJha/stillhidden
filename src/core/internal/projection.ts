@@ -111,7 +111,8 @@ export function decodeGeohash(h: string) {
     for (let k = 4; k >= 0; k--) {
       const r = ev ? o : a,
         m = (r[0]! + r[1]!) / 2;
-      if ((v >> k) & 1) r[0]=m; else r[1]=m;
+      if ((v >> k) & 1) r[0] = m;
+      else r[1] = m;
       ev = !ev;
     }
   }
