@@ -169,7 +169,7 @@ const repairs: Record<RepairCode, Pair> = {
 const word = (pair: Pair, l: Language) => pair[l === 'es' ? 1 : 0];
 export const repairText = (f: Finding, l: Language) => word(repairs[f.repair ?? 'review'], l);
 export const explainProblem = (p: Problem, l: Language) =>
-  word(problems[p.code], l) + (p.rows?.length ? ' (' + p.rows.slice(0, 20).join(', ') + ')' : '');
+  word(problems[p.code], l) + (p.rows?.length ? ` (${p.rows.slice(0, 20).join(', ')})` : '');
 export const reasonText = (f: Finding, l: Language) => word(reasons[f.reason], l);
 export const explainFinding = (f: Finding, l: Language) =>
   [
@@ -182,7 +182,7 @@ export const explainFinding = (f: Finding, l: Language) =>
     .join(' · ');
 export const limitations = (r: CheckResult, l: Language) =>
   (l === 'es' ? 'No se revisó — ' : 'Not checked — ') +
-  r.notChecked.map((x) => word(missing[x.code], l) + (x.count ? ' (' + x.count + ')' : '')).join(', ') +
+  r.notChecked.map((x) => word(missing[x.code], l) + (x.count ? ` (${x.count})` : '')).join(', ') +
   '.';
 export function formatDistance(m: number, l: Language) {
   if (!Number.isFinite(m) || m < 0) return '—';
@@ -228,7 +228,7 @@ export function writeReport(
         : [['', '', '', '', '', outcome(r, l), '', limitations(r, l), r.toolVersion]]),
     ]);
   return [
-    'Still Hidden ' + r.toolVersion,
+    `Still Hidden ${r.toolVersion}`,
     outcome(r, l),
     limitations(r, l),
     ...r.findings.map((x) =>

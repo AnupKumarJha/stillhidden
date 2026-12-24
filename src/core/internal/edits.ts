@@ -1,4 +1,4 @@
-import { type InputFile, InputProblem, type Level } from '../types.ts';
+import { InputProblem, type Level } from '../types.ts';
 import { axis, digits, scan } from './coordinates.ts';
 import { toSquare } from './geo.ts';
 import { base } from './read/archive.ts';
@@ -104,7 +104,7 @@ export function writeCopy(
     for (const row of table.rows) for (const [i, v] of row.entries()) if (scan(v).length) row[i] = redact(v);
   }
   for (const table of tables) {
-    table.headers = table.headers.map((h, i) => (scan(h).length ? 'column ' + (i + 1) : h));
+    table.headers = table.headers.map((h, i) => (scan(h).length ? `column ${i + 1}` : h));
     table.skip = table.skip.map((line) => line.map(redact));
   }
   const files = tables
@@ -119,7 +119,7 @@ export function writeCopy(
       if (!pic.clean) throw new InputProblem('jpeg');
       cleaned++;
       files.push({
-        name: revealingPath(file.name) ? 'image-' + files.length + '.jpg' : file.name,
+        name: revealingPath(file.name) ? `image-${files.length}.jpg` : file.name,
         bytes: pic.clean,
       });
     } else if (/\.(xml|json|txt)$/i.test(n))
@@ -127,7 +127,7 @@ export function writeCopy(
         fileOf(
           revealingPath(file.name)
             ? scan(n).length
-              ? 'metadata-' + files.length + '.' + n.split('.').at(-1)
+              ? `metadata-${files.length}.${n.split('.').at(-1)}`
               : n
             : file.name,
           redact(new TextDecoder().decode(file.bytes)),

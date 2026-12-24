@@ -1,5 +1,6 @@
 import { scan } from '../coordinates.ts';
 import type { Point } from '../geo.ts';
+import { required } from '../required.ts';
 
 type Photo = {
   point?: Point;
@@ -16,8 +17,8 @@ function metadata(b: Uint8Array, out: Photo) {
   if (decode(b.subarray(0, 4)) !== 'Exif') {
     const s = decode(b);
     const read = (key: string) => {
-      const m = new RegExp(key + '[=" >]+([-0-9.]+)(?:,([0-9.]+))?([NSEW]?)').exec(s);
-      return m ? (+m[1]! + Number(m[2] || 0) / 60) * (/[SW]/.test(m[3]!) ? -1 : 1) : NaN;
+      const m = new RegExp(`${key}[=" >]+([-0-9.]+)(?:,([0-9.]+))?([NSEW]?)`).exec(s);
+      return m ? (+required(m[1]) + Number(m[2] || 0) / 60) * (/[SW]/.test(m[3] ?? '') ? -1 : 1) : NaN;
     };
     const a = read('GPSLatitude'),
       c = read('GPSLongitude');
@@ -67,7 +68,7 @@ function metadata(b: Uint8Array, out: Photo) {
   if (Math.abs(a) <= 90 && Math.abs(c) <= 180) out.point = [a, c];
   if (Number.isFinite(fraction(31))) out.error = fraction(31);
   if (tags.has(7)) out.gpsTime = [0, 1, 2].map((i) => fraction(7, i));
-  if (tags.has(29)) out.gpsDate = ascii(tags.get(29)!, 10);
+  if (tags.has(29)) out.gpsDate = ascii(required(tags.get(29)), 10);
 }
 export function jpeg(b: Uint8Array): Photo {
   const out: Photo = {},
@@ -92,14 +93,14 @@ export function jpeg(b: Uint8Array): Photo {
         const start = i;
         if (b[i++] !== 255) throw Error();
         while (b[i] === 255) i++;
-        const tag = b[i++]!;
+        const tag = required(b[i++]);
         if (tag === 217) {
           if (first) parts.push(b.subarray(start, i));
           ended = true;
           first = false;
           break;
         }
-        const len = b[i]! * 256 + b[i + 1]!;
+        const len = required(b[i]) * 256 + required(b[i + 1]);
         if (!(len >= 2 && i + len <= b.length)) throw Error();
         const data = b.subarray(i + 2, i + len);
         i += len;
@@ -108,7 +109,10 @@ export function jpeg(b: Uint8Array): Photo {
           else readTrailer(out, data);
         }
         if (tag === 218) {
-          while (i < b.length && (b[i] !== 255 || b[i + 1] === 0 || (b[i + 1]! >= 208 && b[i + 1]! <= 215)))
+          while (
+            i < b.length &&
+            (b[i] !== 255 || b[i + 1] === 0 || (required(b[i + 1]) >= 208 && required(b[i + 1]) <= 215))
+          )
             i++;
         }
         if (

@@ -18,7 +18,7 @@ export function note(log: Map<Change, Set<string>>, date = '', org = '') {
   const treatments = [fields],
     joins = [['occurrenceID', 'treatmentID']];
   for (const [action, ids] of log) {
-    const k = 'T' + treatments.length,
+    const k = `T${treatments.length}`,
       reason = ['cut', 'year', 'month'].includes(action) ? 'exposureViaSurveyInformation' : 'speciesLocation',
       type = types[action];
     const field = {
@@ -34,13 +34,13 @@ export function note(log: Map<Change, Set<string>>, date = '', org = '') {
       field,
       '',
       reason,
-      rasd + 'reason/' + reason,
+      `${rasd}reason/${reason}`,
       'RASD v0.3',
       type,
       '',
-      rasd + 'treatment/' + type,
+      `${rasd}treatment/${type}`,
       'RASD v0.3',
-      ids.size + ' records',
+      `${ids.size} records`,
       /^\d{4}-\d\d-\d\d$/.test(date) ? date : '',
       '',
       label(org),

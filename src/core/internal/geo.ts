@@ -1,5 +1,6 @@
 import { means } from '../averaging-table.ts';
 import type { Level } from '../types.ts';
+import { required } from './required.ts';
 export const levels: Level[] = [1, 0.1, 0.01, 0.001];
 const rad = Math.PI / 180,
   e2 = 0.00669437999014;
@@ -21,12 +22,14 @@ export const typical = (a: number, c: number) =>
   0.3989 * Math.sqrt(dist(a - c / 2, 0, a + c / 2, 0) * dist(a, 0, a, c));
 export const between = (a: Point, b: Point) => dist(...a, ...b);
 export function med(v: number[]) {
+  if (!v.length) return NaN;
   const s = [...v].sort((a, b) => a - b),
     h = s.length >> 1;
-  return s.length % 2 ? s[h]! : (s[h - 1]! + s[h]!) / 2;
+  return s.length % 2 ? required(s[h]) : (required(s[h - 1]) + required(s[h])) / 2;
 }
 export function pct(v: number[], p: number) {
-  return [...v].sort((a, b) => a - b)[Math.floor(v.length * p)]!;
+  if (!v.length) return NaN;
+  return required([...v].sort((a, b) => a - b)[Math.floor(v.length * p)]);
 }
 export const middle = (v: Point[]): Point => [med(v.map((p) => p[0])), med(v.map((p) => p[1]))];
 export function toSquare(latitude: number, longitude: number, level: Level) {
@@ -47,7 +50,7 @@ export function blurredAgain(copies: number, first: number) {
     throw new RangeError('Invalid range');
   return {
     aroundThePlace: first / Math.sqrt(copies),
-    insideOneSquare: (first * means[copies - 1]!) / means[0]!,
+    insideOneSquare: (first * required(means[copies - 1])) / required(means[0]),
     sameEveryTime: first,
   };
 }

@@ -1,5 +1,6 @@
 import { InputProblem, type OpenOptions } from '../../types.ts';
 import { digits } from '../coordinates.ts';
+import { required } from '../required.ts';
 
 const months =
   'jan ene jan feb feb fev mar mar mar apr abr abr may may mai jun jun jun jul jul jul aug ago ago sep sep set oct oct out nov nov nov dec dic dez'.split(
@@ -19,8 +20,8 @@ export function order(values: string[], choice?: OpenOptions['dateOrder']) {
     const m = /^(\d\d?)[/-](\d\d?)[/-]\d{4}/.exec(digits(s));
     if (m) {
       c = i + 2;
-      if (+m[1]! > 12) a = c;
-      if (+m[2]! > 12) b = c;
+      if (+required(m[1]) > 12) a = c;
+      if (+required(m[2]) > 12) b = c;
     }
   });
   if (a && b) throw new InputProblem('mixed-order', [a, b]);
@@ -52,12 +53,19 @@ export function stamp(raw: string, choice?: OpenOptions['dateOrder'], utc = fals
   if (!m) return none;
   const [, y, mo, d, h, mi, sec, zone] = m;
   const iso = [y, mo, d]
-    .filter(Boolean)
-    .map((x) => x!.padStart(2, '0'))
+    .filter((x): x is string => Boolean(x))
+    .map((x) => x.padStart(2, '0'))
     .join('-');
-  const time = Date.UTC(+y!, Number(mo || 1) - 1, Number(d || 1), +(h || 0), +(mi || 0), +(sec || 0));
+  const time = Date.UTC(
+    +required(y),
+    Number(mo || 1) - 1,
+    Number(d || 1),
+    +(h || 0),
+    +(mi || 0),
+    +(sec || 0),
+  );
   if (!Number.isFinite(time) || !new Date(time).toISOString().startsWith(iso) || +(mi || 0) > 59) return none;
   const instant =
-    utc && zone ? Date.parse(iso + 'T' + h!.padStart(2, '0') + ':' + mi + ':' + (sec || '00') + zone) : time;
+    utc && zone ? Date.parse(`${iso}T${required(h).padStart(2, '0')}:${mi}:${sec || '00'}${zone}`) : time;
   return { time: instant / 60000, iso, precision: h ? 'instant' : d ? 'day' : mo ? 'month' : 'year' };
 }

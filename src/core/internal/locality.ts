@@ -1,3 +1,4 @@
+import { required } from './required.ts';
 export function distanceError(d: number) {
   const f = d % 1;
   if (f === 0.5) return 0.25;
@@ -10,11 +11,11 @@ export function offset(text: string) {
   const pattern =
     /(\d+(?:[.,]\d+)?)\s*(km|mi|m)\s+(?:al |ao )?(north|south|east|west|norte|sur|sul|este|oeste|leste|[nsewo]{1,3})\b/gi;
   const parts = [...text.matchAll(pattern)].map((m) => {
-    const d = Number(m[1]!.replace(',', '.')),
-      unit = m[2]!.toLowerCase(),
+    const d = Number(required(m[1]).replace(',', '.')),
+      unit = required(m[2]).toLowerCase(),
       scale = unit === 'km' ? 1000 : unit === 'mi' ? 1609.344 : 1;
-    const word = m[3]!.toUpperCase(),
-      dir = word.length > 3 || word === 'SUR' || word === 'SUL' ? word[0]! : word;
+    const word = required(m[3]).toUpperCase(),
+      dir = word.length > 3 || word === 'SUR' || word === 'SUL' ? required(word[0]) : word;
     return { dir, d: d * scale, error: distanceError(d) * scale };
   });
   const [a, b] = parts;

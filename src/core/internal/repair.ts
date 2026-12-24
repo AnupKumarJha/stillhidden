@@ -19,6 +19,7 @@ import { type Change, note } from './note.ts';
 import { base, zip } from './read/archive.ts';
 import { get, openSurvey, type Row, state } from './read/survey.ts';
 import { csv, fileOf } from './read/table.ts';
+import { required } from './required.ts';
 export const hash = (s: string) => bytesToHex(sha256(new TextEncoder().encode(s)));
 const plans: PlanName[] = ['links', 'links-wider', 'links-neighbours', 'leave-out'];
 type Options = PlanOptions & { date?: string; organisation?: string };
@@ -32,7 +33,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
     start.hidden.map((r) => [value(start.f, r, 'occurrenceID'), value(start.f, r, 'recordedBy')]),
   );
   const level =
-    name === 'links-wider' ? levels[Math.max(0, levels.indexOf(before.level) - 1)]! : before.level;
+    name === 'links-wider' ? required(levels[Math.max(0, levels.indexOf(before.level) - 1)]) : before.level;
   const log = new Map<Change, Set<string>>(),
     fields: Record<string, number> = Object.create(null),
     keyPairs = [['old', 'new']];
@@ -54,7 +55,9 @@ function perform(s: Survey, name: PlanName, o: Options) {
       tables = f.tables.map(clone),
       t = tables[0] ?? clone(f.main);
     const held = new Set(hidden),
-      squares = new Set(hidden.filter((r) => r.p).map((r) => JSON.stringify(toSquare(...r.p!, level))));
+      squares = new Set(
+        hidden.filter((r) => r.p).map((r) => JSON.stringify(toSquare(...required(r.p), level))),
+      );
     const older = o.older ? state(o.older) : null,
       previous = older ? match(f, older) : null;
     const by = new Map<Row, Evidence[]>();
@@ -73,8 +76,8 @@ function perform(s: Survey, name: PlanName, o: Options) {
       removed = new Set<string>();
     const rows: string[][] = [];
     for (const [i, r] of f.rows.entries()) {
-      const cells = t.rows[i]!,
-        id = value(f, r, 'occurrenceID') || 'row-' + r.line;
+      const cells = required(t.rows[i]),
+        id = value(f, r, 'occurrenceID') || `row-${r.line}`;
       if (held.has(r) && drop) {
         removed.add(id);
         omitted.add(base(value(f, r, 'associatedMedia')));
@@ -124,8 +127,8 @@ function perform(s: Survey, name: PlanName, o: Options) {
       }
       for (const e of findings) {
         if (e.reason === 'repeat') {
-          const k = e.keys[0]!,
-            group = k + '|' + value(f, r, k),
+          const k = required(e.keys[0]),
+            group = `${k}|${value(f, r, k)}`,
             source = first.get(group);
           if (!source) first.set(group, r);
           else
@@ -179,7 +182,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
           ['dataGeneralizations', 'See treatment record.'],
         ] as const) {
           const v = get(t, cells, key);
-          if (!v.includes(msg)) update(key, (v + ' ' + msg).trim());
+          if (!v.includes(msg)) update(key, `${v} ${msg}`.trim());
         }
       }
       if (move) later.push(cells);

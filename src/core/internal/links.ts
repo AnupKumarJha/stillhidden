@@ -2,6 +2,7 @@ import type { DetectorNumber, Finding, ReasonCode, RepairCode, SelfTest, Severit
 import { between, med, type Point, pct } from './geo.ts';
 import { centre, group, lower, neighbourhood, precision, thin } from './neighbourhood.ts';
 import { type Row, type State, usable } from './read/survey.ts';
+import { required } from './required.ts';
 export type Evidence = {
   row: Row | null;
   d: DetectorNumber;
@@ -49,7 +50,7 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
       if (!g?.helpers.length) continue;
       const k = bin(g.gap),
         t: Trial = bins.get(k) ?? { e: [], floor: [], values: new Set() };
-      t.e.push(between(r.p!, centre(g.helpers)));
+      t.e.push(between(required(r.p), centre(g.helpers)));
       t.floor.push(baseline(r));
       t.values.add(key(r));
       bins.set(k, t);
@@ -82,13 +83,13 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
         other = !t?.ok && reason === 'time' && keys.includes('recordedBy');
       const min = med(js.map(precision)),
         p = centre(js),
-        fl = floor.get(r)!;
+        fl = required(floor.get(r));
       let w = t?.w ?? Infinity,
         nine = t?.nine ?? Infinity,
         q = t?.q ?? Infinity;
       if (other) [w, q, nine] = fallback[k] as [number, number, number];
       if (reason === 'equal' && js.length >= 3) {
-        const e = js.map((j) => between(p, j.p!));
+        const e = js.map((j) => between(p, required(j.p)));
         w = med(e);
         nine = pct(e, 0.9);
         q = pct(e, 0.75);
@@ -96,7 +97,7 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
       w = Math.max(w, min);
       nine = Math.max(nine, min);
       const strong = (other || (!!t && t.w <= 0.5 * t.base)) && w <= 0.5 * fl && q <= base(r);
-      const strict = (time || known.test(keys[0]!)) && w < 0.9 * fl;
+      const strict = (time || known.test(keys[0] ?? '')) && w < 0.9 * fl;
       const weak = !t?.ok && !other;
       if (!weak && !strong && !strict) continue;
       if (weak && reason !== 'equal') continue;
@@ -121,7 +122,8 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
   }
   const value = (i: number) => (r: Row) => usable(r.cells[i]?.trim() ?? '');
   for (const [i, name] of f.main.keys.entries()) {
-    if (skip.test(name) || /^(genus|family|order|class|kingdom|phylum)$/i.test(f.main.headers[i]!)) continue;
+    if (skip.test(name) || /^(genus|family|order|class|kingdom|phylum)$/i.test(required(f.main.headers[i])))
+      continue;
     const key = value(i),
       by = group(open, key);
     if (hidden.some((r) => by.has(key(r))))
@@ -147,9 +149,9 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
     for (const j of open) {
       const m = parse(j);
       if (!m) continue;
-      const k = m[1] + '|' + m[3],
+      const k = `${m[1]}|${m[3]}`,
         xs = by.get(k) ?? [];
-      xs.push([+m[2]!, j]);
+      xs.push([+required(m[2]), j]);
       by.set(k, xs);
       total++;
     }
@@ -165,14 +167,14 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
       (r) => {
         const m = parse(r);
         if (!m) return;
-        const xs = by.get(m[1] + '|' + m[3]);
+        const xs = by.get(`${m[1]}|${m[3]}`);
         if (!xs) return;
-        const n = +m[2]!,
+        const n = +required(m[2]),
           idx = lower(xs, (x) => x[0], n);
         if (
           file &&
           (!xs[idx - 1] ||
-            n - xs[idx - 1]![0] > 3 ||
+            n - required(xs[idx - 1])[0] > 3 ||
             (xs[idx + (xs[idx]?.[1] === r ? 1 : 0)]?.[0] ?? Infinity) - n > 3)
         )
           return;
@@ -189,7 +191,7 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
       [...by.values()].some(
         (xs) =>
           xs.length >= 5 &&
-          xs.at(-1)![0] - xs[0]![0] === xs.length &&
+          required(xs.at(-1))[0] - required(xs[0])[0] === xs.length &&
           xs.some(
             ([n], i) =>
               n - (xs[i - 1]?.[0] ?? n) === 2 && !hidden.some((r) => Number(parse(r)?.[2]) === n - 1),
@@ -236,7 +238,7 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
             gap = Infinity;
           for (const sign of [-1, 1])
             for (let k = i + (sign === -1 ? -1 : 0); list[k]; k += sign) {
-              const j = list[k]!,
+              const j = required(list[k]),
                 delta = Math.abs(time(j) - time(r));
               if (delta > 720 || delta >= gap) break;
               if (j !== r && nearby(r, j)) {

@@ -26,106 +26,108 @@ export function scan(t: string) {
     .replaceAll('_', ' ')
     .replace(/\.(jpe?g|csv|tsv)$/i, '');
   for (m of t.matchAll(/\bgeo:(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)/gi))
-    put('geo', +m[1]!, +m[2]!, 0.5 / 10 ** dec(m[2]!), m[0]!);
+    put('geo', +(m[1] ?? ''), +(m[2] ?? ''), 0.5 / 10 ** dec(m[2] ?? ''), m[0]);
   for (m of t.matchAll(
     /(?:@|[?&](?:q|ll|query|center|sll|daddr|destination)=(?:loc:)?|!3d)(-?\d{1,2}\.\d+)(?:,|%2C|!4d)\+?(-?\d{1,3}\.\d+)/gi,
   ))
-    put('map link', +m[1]!, +m[2]!, 0.5 / 10 ** dec(m[2]!), m[0]!);
+    put('map link', +(m[1] ?? ''), +(m[2] ?? ''), 0.5 / 10 ** dec(m[2] ?? ''), m[0]);
   for (m of t.matchAll(/#map=[\d.]+\/(-?\d{1,2}\.\d+)\/(-?\d{1,3}\.\d+)/gi))
-    put('map link', +m[1]!, +m[2]!, 0.5 / 10 ** dec(m[2]!), m[0]!);
+    put('map link', +(m[1] ?? ''), +(m[2] ?? ''), 0.5 / 10 ** dec(m[2] ?? ''), m[0]);
   for (m of t.matchAll(/mlat=(-?\d{1,2}\.\d+)&(?:amp;)?mlon=(-?\d{1,3}\.\d+)/gi))
-    put('map link', +m[1]!, +m[2]!, 0.5 / 10 ** dec(m[2]!), m[0]!);
+    put('map link', +(m[1] ?? ''), +(m[2] ?? ''), 0.5 / 10 ** dec(m[2] ?? ''), m[0]);
   for (m of t.matchAll(
     /\b(?:POINT|POLYGON|LINESTRING|MULTIPOINT|MULTIPOLYGON|MULTILINESTRING)\s*(?:Z|M|ZM)?\s*\(([^A-Z]*)\)/gi,
   )) {
-    const p = [...m[1]!.matchAll(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g)].map((x) => [+x[1]!, +x[2]!]);
+    const p = [...(m[1] ?? '').matchAll(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g)].map(
+      (x): [number, number] => [+(x[1] ?? ''), +(x[2] ?? '')],
+    );
     if (p.length) {
-      const xs = p.map((q) => q[0]!),
-        ys = p.map((q) => q[1]!),
+      const xs = p.map((q) => q[0]),
+        ys = p.map((q) => q[1]),
         x0 = Math.min(...xs),
         x1 = Math.max(...xs),
         y0 = Math.min(...ys),
         y1 = Math.max(...ys);
-      put('WKT', (y0 + y1) / 2, (x0 + x1) / 2, Math.max((x1 - x0) / 2, (y1 - y0) / 2), m[0]!);
+      put('WKT', (y0 + y1) / 2, (x0 + x1) / 2, Math.max((x1 - x0) / 2, (y1 - y0) / 2), m[0]);
     }
   }
   for (m of t.matchAll(/(?<![\d.])([+-]\d{2}(?:\.\d+)?)([+-]\d{3}(?:\.\d+)?)(?=[+\-/CRS]|$)/g))
-    put('ISO 6709', +m[1]!, +m[2]!, 0.5 / 10 ** dec(m[2]!), m[0]!);
+    put('ISO 6709', +(m[1] ?? ''), +(m[2] ?? ''), 0.5 / 10 ** dec(m[2] ?? ''), m[0]);
   for (m of t.matchAll(/\b(\d{1,2})\s?([C-HJ-NP-X])\s?([A-HJ-NP-Z][A-HJ-NP-V])\s?(\d{2,5})\s?(\d{2,5})\b/g))
-    if (m[4]!.length === m[5]!.length && +m[1]! >= 1 && +m[1]! <= 60) {
-      const r = fromMgrs(+m[1]!, m[2]!, m[3]!, m[4]! + m[5]!);
-      if (r) put('MGRS', ...r.p, r.size / 2 / 111e3, m[0]!);
+    if ((m[4] ?? '').length === (m[5] ?? '').length && +(m[1] ?? '') >= 1 && +(m[1] ?? '') <= 60) {
+      const r = fromMgrs(+(m[1] ?? ''), m[2] ?? '', m[3] ?? '', (m[4] ?? '') + (m[5] ?? ''));
+      if (r) put('MGRS', ...r.p, r.size / 2 / 111e3, m[0]);
     }
   for (m of t.matchAll(
     /\b(\d{1,2})\s?([C-HJ-NP-X])\s?([A-HJ-NP-Z][A-HJ-NP-V])\s?(\d{4}|\d{6}|\d{8}|\d{10})\b/g,
   ))
-    if (+m[1]! >= 1 && +m[1]! <= 60) {
-      const r = fromMgrs(+m[1]!, m[2]!, m[3]!, m[4]!);
-      if (r) put('MGRS', ...r.p, r.size / 2 / 111e3, m[0]!);
+    if (+(m[1] ?? '') >= 1 && +(m[1] ?? '') <= 60) {
+      const r = fromMgrs(+(m[1] ?? ''), m[2] ?? '', m[3] ?? '', m[4] ?? '');
+      if (r) put('MGRS', ...r.p, r.size / 2 / 111e3, m[0]);
     }
   for (m of t.matchAll(
     /\b(?:UTM\s*)?(?:zone|zona|huso)?\s*(\d{1,2})\s?([C-HJ-NP-X])?[\s,:;]*(?:X|E|easting|este)?\s*[=:]?\s*0?(\d{6}(?:[.,]\d+)?)\s*(?:m?\s?E|mE)?[\s,;/]+(?:Y|N|northing|norte)?\s*[=:]?\s*(\d{6,7}(?:[.,]\d+)?)\b/gi,
   )) {
-    const z = +m[1]!,
-      E = num(m[3]!),
-      N = num(m[4]!);
-    if (z < 1 || z > 60 || E < 1e5 || E > 9e5 || N > 1e7 || !m[2]!) continue;
-    const L = m[2]!.toUpperCase(),
+    const z = +(m[1] ?? ''),
+      E = num(m[3] ?? ''),
+      N = num(m[4] ?? '');
+    if (z < 1 || z > 60 || E < 1e5 || E > 9e5 || N > 1e7 || !m[2]) continue;
+    const L = (m[2] ?? '').toUpperCase(),
       north = L === 'S' ? null : L >= 'N';
-    put('UTM', ...fromUtm(z, north ?? N < 5.5e6, E, N), 0.5 / 111e3, m[0]!);
+    put('UTM', ...fromUtm(z, north ?? N < 5.5e6, E, N), 0.5 / 111e3, m[0]);
     if (north === null) {
-      put('UTM', ...fromUtm(z, N >= 5.5e6, E, N), 0.5 / 111e3, m[0]!);
+      put('UTM', ...fromUtm(z, N >= 5.5e6, E, N), 0.5 / 111e3, m[0]);
     }
   }
   for (m of t.matchAll(
     /\b([23456789CFGHJMPQRV][23456789CFGHJMPQRVWX]{7}\+[23456789CFGHJMPQRVWX]{2,7})\b/gi,
   )) {
-    const r = decodePlus(m[1]!);
-    put(
-      'Plus code',
-      (r.lat[0]! + r.lat[1]!) / 2,
-      (r.lon[0]! + r.lon[1]!) / 2,
-      (r.lat[1]! - r.lat[0]!) / 2,
-      m[0]!,
-    );
+    const r = decodePlus(m[1] ?? '');
+    put('Plus code', (r.lat[0] + r.lat[1]) / 2, (r.lon[0] + r.lon[1]) / 2, (r.lat[1] - r.lat[0]) / 2, m[0]);
   }
   for (m of t.matchAll(/\bgeohash\W{1,3}([0-9b-hjkmnp-z]{5,12})\b/gi)) {
-    const r = decodeGeohash(m[1]!);
-    put(
-      'geohash',
-      (r.lat[0]! + r.lat[1]!) / 2,
-      (r.lon[0]! + r.lon[1]!) / 2,
-      (r.lat[1]! - r.lat[0]!) / 2,
-      m[0]!,
-    );
+    const r = decodeGeohash(m[1] ?? '');
+    put('geohash', (r.lat[0] + r.lat[1]) / 2, (r.lon[0] + r.lon[1]) / 2, (r.lat[1] - r.lat[0]) / 2, m[0]);
   }
   for (m of t.matchAll(dms))
     put(
       'degrees',
-      sgn(m[4]!) * val(m[1]!, m[2]!, m[3]!),
-      sgn(m[8]!) * val(m[5]!, m[6]!, m[7]!),
-      Math.min(hw(m[1]!, m[2]!, m[3]!), hw(m[5]!, m[6]!, m[7]!)),
-      m[0]!,
+      sgn(m[4] ?? '') * val(m[1] ?? '', m[2] ?? '', m[3] ?? ''),
+      sgn(m[8] ?? '') * val(m[5] ?? '', m[6] ?? '', m[7] ?? ''),
+      Math.min(hw(m[1] ?? '', m[2] ?? '', m[3] ?? ''), hw(m[5] ?? '', m[6] ?? '', m[7] ?? '')),
+      m[0],
     );
   for (m of t.matchAll(dmsPre))
     put(
       'degrees',
-      sgn(m[1]!) * val(m[2]!, m[3]!, m[4]!),
-      sgn(m[5]!) * val(m[6]!, m[7]!, m[8]!),
-      Math.min(hw(m[2]!, m[3]!, m[4]!), hw(m[6]!, m[7]!, m[8]!)),
-      m[0]!,
+      sgn(m[1] ?? '') * val(m[2] ?? '', m[3] ?? '', m[4] ?? ''),
+      sgn(m[5] ?? '') * val(m[6] ?? '', m[7] ?? '', m[8] ?? ''),
+      Math.min(hw(m[2] ?? '', m[3] ?? '', m[4] ?? ''), hw(m[6] ?? '', m[7] ?? '', m[8] ?? '')),
+      m[0],
     );
   // plain decimal pair: both need three or more decimals
   for (m of t.matchAll(
     /(?<![\d.,/-])([+-]?\d{1,2}[.]\d{3,})\s*(?:°\s*)?[,;\s/|]\s*(?:lon(?:g(?:itude)?)?\s*[=:]?\s*)?([+-]?\d{1,3}[.]\d{3,})(?![\d.])/gi,
   ))
-    put('decimal', +m[1]!, +m[2]!, 0.5 / 10 ** Math.min(dec(m[1]!), dec(m[2]!)), m[0]!);
+    put(
+      'decimal',
+      +(m[1] ?? ''),
+      +(m[2] ?? ''),
+      0.5 / 10 ** Math.min(dec(m[1] ?? ''), dec(m[2] ?? '')),
+      m[0],
+    );
   for (m of t.matchAll(/(?<![\d.,])([+-]?\d{1,2},\d{3,})\s*[;\s/|]\s*([+-]?\d{1,3},\d{3,})(?![\d,])/g))
-    put('decimal comma', num(m[1]!), num(m[2]!), 0.5 / 10 ** Math.min(dec(m[1]!), dec(m[2]!)), m[0]!);
+    put(
+      'decimal comma',
+      num(m[1] ?? ''),
+      num(m[2] ?? ''),
+      0.5 / 10 ** Math.min(dec(m[1] ?? ''), dec(m[2] ?? '')),
+      m[0],
+    );
   for (m of t.matchAll(
     /lat(?:itude)?[ :=]+([+-]?\d{1,2}\.\d{2,})[° ,;]+lon(?:g(?:itude)?)?[ :=]+([+-]?\d{1,3}\.\d{2,})/gi,
   ))
-    put('label', +m[1]!, +m[2]!, 0.5 / 10 ** dec(m[2]!), m[0]);
+    put('label', +(m[1] ?? ''), +(m[2] ?? ''), 0.5 / 10 ** dec(m[2] ?? ''), m[0]);
   return out.filter((o) =>
     o.kind === 'decimal'
       ? !/(?:weight|ratio)\s+[+-]?\d+\.\d+[,/ ]+\d+\.\d+(?:\s*(?:kg|g))?$/i.test(t) &&
@@ -141,6 +143,8 @@ export const digits = (v: string) =>
 export function axis(raw: string) {
   const t = digits(raw).trim().replace(',', '.').replace(/°$/, '');
   if (/^[+-]?\d+(?:\.\d+)?$/.test(t)) return Number(t);
-  const m = new RegExp('^' + ANG + '\\s*(' + NS + '|' + EW + ')$', 'i').exec(t);
-  return m && !(+m[2]! >= 60 || +m[3]! >= 60) ? sgn(m[4]!) * val(m[1]!, m[2]!, m[3]!) : NaN;
+  const m = new RegExp(`^${ANG}\\s*(${NS}|${EW})$`, 'i').exec(t);
+  return m && !(+(m[2] ?? '') >= 60 || +(m[3] ?? '') >= 60)
+    ? sgn(m[4] ?? '') * val(m[1] ?? '', m[2] ?? '', m[3] ?? '')
+    : NaN;
 }

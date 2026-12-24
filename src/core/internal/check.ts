@@ -49,7 +49,7 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
       measured: null,
       alreadyPublic: e.public ?? false,
       leakType: code
-        ? { iri: rasd + 'reason/' + code, label: code.replace(/[A-Z]/g, (x) => ' ' + x.toLowerCase()) }
+        ? { iri: `${rasd}reason/${code}`, label: code.replace(/[A-Z]/g, (x) => ` ${x.toLowerCase()}`) }
         : null,
       repair: e.fix,
     };

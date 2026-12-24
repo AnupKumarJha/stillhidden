@@ -6,6 +6,7 @@ import { group } from './neighbourhood.ts';
 import { base } from './read/archive.ts';
 import type { Row, State } from './read/survey.ts';
 import { get, usable, width } from './read/survey.ts';
+import { required } from './required.ts';
 export const coords = ['decimalLatitude', 'decimalLongitude'];
 export function value(f: State, r: Row, k: string) {
   return usable(get(f.main, r.cells, k));
@@ -20,30 +21,35 @@ export function match(f: State, other: State) {
     const by = group(other.rows, key(other));
     for (const [id, list] of group(f.rows, key(f))) {
       const rows = by.get(id);
-      if (list.length === 1 && rows?.length === 1 && !match.has(list[0]!)) match.set(list[0]!, rows[0]!);
+      if (list.length === 1 && rows?.length === 1 && !match.has(required(list[0])))
+        match.set(required(list[0]), required(rows[0]));
     }
   }
   return match;
 }
 function repeated(rows: Row[], side: number) {
-  const pts = [...new Map(rows.filter((r) => r.p).map((r) => [r.p!.join('/'), r])).values()];
+  const pts = [
+    ...new Map(
+      rows.filter((r): r is Row & { p: Point } => r.p !== null).map((r) => [r.p.join('/'), r]),
+    ).values(),
+  ];
   const n = pts.length;
   if (n < 2) return;
   if (
     n >= 6 &&
     [1, 0.5, 0.25, 0.2, 0.1, 0.05, 0.01].some(
-      (c) => new Set(pts.map((r) => r.p!.map((x) => Math.floor(x / c)).join('/'))).size === 1,
+      (c) => new Set(pts.map((r) => r.p.map((x) => Math.floor(x / c)).join('/'))).size === 1,
     )
   )
     return;
   const p: Point = [0, 0];
   for (const r of pts) {
-    p[0] += r.p![0] / n;
-    p[1] += r.p![1] / n;
+    p[0] += r.p[0] / n;
+    p[1] += r.p[1] / n;
   }
-  const variance = pts.reduce((v, r) => v + between(r.p!, p) ** 2, 0) / (2 * (n - 1));
+  const variance = pts.reduce((v, r) => v + between(r.p, p) ** 2, 0) / (2 * (n - 1));
   const w = Math.sqrt((2 * Math.log(2) * variance) / n);
-  const region = overlap(pts.map((r) => ({ p: r.p!, r: r.u, side: r.u ? 0 : r.side || side })));
+  const region = overlap(pts.map((r) => ({ p: r.p, r: r.u, side: r.u ? 0 : r.side || side })));
   if (region && region.half < w) return { p: region.centre, w: region.half, nine: region.nine };
   return { p, w, nine: Math.sqrt((2 * Math.log(10) * variance) / n) };
 }
@@ -54,7 +60,7 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
         out.push({
           row: null,
           d: 1,
-          keys: ['column ' + (index + 1)],
+          keys: [`column ${index + 1}`],
           reason: 'written',
           fix: 'redact',
           severity: 'leak',
@@ -64,13 +70,13 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
   const val = (r: Row, k: string) => value(f, r, k);
   const pics = new Map<string, Row[]>(),
     all = new Set<string>();
-  const bounds = [90, -90, 180, -180];
+  const bounds: [number, number, number, number] = [90, -90, 180, -180];
   for (const j of open) {
-    const [a, b] = j.p!;
-    bounds[0] = Math.min(bounds[0]!, a);
-    bounds[1] = Math.max(bounds[1]!, a);
-    bounds[2] = Math.min(bounds[2]!, b);
-    bounds[3] = Math.max(bounds[3]!, b);
+    const [a, b] = required(j.p);
+    bounds[0] = Math.min(bounds[0], a);
+    bounds[1] = Math.max(bounds[1], a);
+    bounds[2] = Math.min(bounds[2], b);
+    bounds[3] = Math.max(bounds[3], b);
   }
   const media = f.tables[2],
     cam = !!media && !media.meta;
@@ -170,7 +176,7 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
       }
     for (const [i, text] of r.cells.entries()) {
       if (!text) continue;
-      const key = f.main.keys[i]!;
+      const key = required(f.main.keys[i]);
       if (!coords.includes(key) && /[\d०-९٠-٩۰-۹]/.test(text)) {
         for (const hit of scan(text)) {
           const p: Point = [hit.lat, hit.lon],
@@ -179,10 +185,10 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
             r.p
               ? d > 0.01 && d <= 1.25 * (r.u || diagonal(r.p[0], Math.max(level, r.side)) / 2)
               : !open.length ||
-                (p[0] >= bounds[0]! - 1 &&
-                  p[0] <= bounds[1]! + 1 &&
-                  p[1] >= bounds[2]! - 1 &&
-                  p[1] <= bounds[3]! + 1)
+                (p[0] >= bounds[0] - 1 &&
+                  p[0] <= bounds[1] + 1 &&
+                  p[1] >= bounds[2] - 1 &&
+                  p[1] <= bounds[3] + 1)
           ) {
             add(1, 'written', [key], 'redact', diagonal(p[0], hit.half), p);
             break;

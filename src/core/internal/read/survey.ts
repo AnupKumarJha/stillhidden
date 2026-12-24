@@ -10,6 +10,7 @@ import {
 } from '../../types.ts';
 import { axis, digits, scan } from '../coordinates.ts';
 import { between, diagonal, levels, type Point } from '../geo.ts';
+import { required } from '../required.ts';
 import { base, metadata, unpack, validate } from './archive.ts';
 import { order, type Stamp, stamp } from './date.ts';
 import { jpeg } from './jpeg.ts';
@@ -48,10 +49,10 @@ export const label = (s: string) =>
 export const width = (s: string) => 10 ** -(digits(s).split(/[.,]/)[1]?.match(/^\d+/)?.[0].length ?? 0);
 export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}): Survey {
   if (!input.length) throw new InputProblem('empty');
-  const zipped = input.length === 1 && /\.zip$/i.test(input[0]!.name);
+  const zipped = input.length === 1 && /\.zip$/i.test(required(input[0]).name);
   if (!input.every((f) => f.name && f.bytes instanceof Uint8Array)) throw new InputProblem('format');
   const files = zipped
-    ? unpack(input[0]!)
+    ? unpack(required(input[0]))
     : input.map((f) => ({ name: f.name, bytes: new Uint8Array(f.bytes) }));
   if (!files.length) throw new InputProblem('empty');
   const problems: Problem[] = [],
@@ -103,7 +104,7 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
       for (const k of ['observations', 'deployments', 'media'])
         tables.push(
           readTable(
-            find(resources.find((r) => r.name === k)!.path),
+            find(required(resources.find((r) => r.name === k)).path),
             problems,
             k === 'observations' ? opts : {},
           ),
@@ -131,7 +132,7 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
     skip: [],
   };
   const deps = new Map<string, string[]>();
-  if (pkg) for (const r of tables[1]!.rows) deps.set(get(tables[1]!, r, 'deploymentID'), r);
+  if (pkg) for (const r of required(tables[1]).rows) deps.set(get(required(tables[1]), r, 'deploymentID'), r);
   const dates = main.rows.map((r) => get(main, r, 'eventDate'));
   const choice = order(dates, opts.dateOrder),
     utc = dates.every((d) => /(Z|[+-]\d\d:?\d\d)$/.test(d));
@@ -145,7 +146,7 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
       v = (k: string) => get(main, cells, k),
       warn = (code: Problem['code']) => problems.push({ file: 'input', code, stops: false, rows: [line] });
     if (!(i % 5000)) opts.onProgress?.('read', i, main.rows.length);
-    const pos = pkg ? tables[1]! : main,
+    const pos = pkg ? required(tables[1]) : main,
       record = pkg ? deps.get(v('deploymentID')) : cells;
     if (!record) throw new InputProblem('package', [line]);
     const a = get(pos, record, 'decimalLatitude'),
@@ -166,7 +167,7 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
     const side = u
       ? (u * Math.SQRT2) / 111320
       : named
-        ? +named[1]! * (named[2] === 'km' ? 1 / 111.32 : named[2] === 'm' ? 1 / 111320 : 1)
+        ? +required(named[1]) * (named[2] === 'km' ? 1 / 111.32 : named[2] === 'm' ? 1 / 111320 : 1)
         : p
           ? Math.min(width(a), width(b))
           : 0;
@@ -184,7 +185,7 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
       .join('-');
     const raw = dates[i] || parts,
       time = v('eventTime');
-    let date = stamp(raw + (time && raw && !raw.includes(':') ? 'T' + time : ''), choice, utc);
+    let date = stamp(raw + (time && raw && !raw.includes(':') ? `T${time}` : ''), choice, utc);
     if (raw && !date.iso) warn('date');
     if (parts && dates[i] && !date.iso.startsWith(parts)) warn('date-contradiction');
     const verb = stamp(v('verbatimEventDate'), choice, utc);
@@ -200,7 +201,7 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
     columns: main.headers.map((h, i) => ({
       table: 'records',
       name: label(h),
-      role: Object.hasOwn(aliases, main.keys[i]!) ? (main.keys[i] as ColumnRole) : null,
+      role: Object.hasOwn(aliases, required(main.keys[i])) ? (main.keys[i] as ColumnRole) : null,
     })),
     problems,
   };
@@ -224,7 +225,7 @@ export function selection(f: State, o: CheckOptions) {
     const s = r.species.toLowerCase();
     let ok = false;
     for (const n of names)
-      if (n && (s === n || s.startsWith(n + ' '))) {
+      if (n && (s === n || s.startsWith(`${n} `))) {
         found.add(n);
         ok = true;
       }

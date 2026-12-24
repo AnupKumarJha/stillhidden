@@ -5,6 +5,7 @@ import {
   type OpenOptions,
   type Problem,
 } from '../../types.ts';
+import { required } from '../required.ts';
 export const aliases: Record<ColumnRole, string> = {
   occurrenceID: 'id recordid observationid idregistro codigo',
   scientificName: 'species taxon especie nombrecientifico nomecientifico verbatimscientificname',
@@ -120,7 +121,8 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
     return w < 2 ? 0 : a.filter((r) => r.length === w).length / (a.length || 1) + Math.min(w, 100) / 10000;
   };
   const sep =
-    meta?.sep || [',', ';', '\t', '|'].map((s) => ({ s, n: score(s) })).sort((a, b) => b.n - a.n)[0]!.s;
+    meta?.sep ||
+    required([',', ';', '\t', '|'].map((s) => ({ s, n: score(s) })).sort((a, b) => b.n - a.n)[0]).s;
   const rows = parse(t, sep, 200002, meta?.quote),
     skip = rows.splice(0, meta?.skip ?? 1);
   if (rows.length > 200000) throw new InputProblem('size');
@@ -146,13 +148,13 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
     if (!Object.hasOwn(aliases, role) || (name && !headers.includes(name))) throw new InputProblem('option');
   const seen = new Map<string, number>();
   const keys = headers.map((raw, i) => {
-    const h = raw.trim() || 'column ' + (i + 1),
+    const h = raw.trim() || `column ${i + 1}`,
       n = (seen.get(h) ?? 0) + 1;
     seen.set(h, n);
-    headers[i] = n === 1 ? h : h + ' (' + n + ')';
+    headers[i] = n === 1 ? h : `${h} (${n})`;
     const role = Object.entries(opts.columns ?? {}).find(([, v]) => v === headers[i])?.[0];
     const auto = names.get(normal(h));
-    return role || (auto && !Object.hasOwn(opts.columns ?? {}, auto) && n === 1 ? auto : 'field' + (i + 1));
+    return role || (auto && !Object.hasOwn(opts.columns ?? {}, auto) && n === 1 ? auto : `field${i + 1}`);
   });
   if (
     !meta &&
@@ -160,8 +162,8 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
     keys.some(
       (k, i) =>
         /^decimal/.test(k) &&
-        /^[a-z ]+$/i.test(rows[0]![i]!) &&
-        rows.slice(1, 5).every((r) => Number.isFinite(parseFloat(r[i]!))),
+        /^[a-z ]+$/i.test(required(required(rows[0])[i])) &&
+        rows.slice(1, 5).every((r) => Number.isFinite(parseFloat(required(r[i])))),
     )
   ) {
     warn('second-header', [2]);
@@ -187,8 +189,9 @@ export const fileOf = (name: string, text: string): InputFile => ({
   bytes: new TextEncoder().encode(text),
 });
 export function serialize(t: Table): InputFile {
-  const rows = t.meta
-    ? [...t.skip, ...t.rows.map((r) => r.slice(0, r.length - Object.keys(t.meta!.defaults).length))]
+  const meta = t.meta;
+  const rows = meta
+    ? [...t.skip, ...t.rows.map((r) => r.slice(0, r.length - Object.keys(meta.defaults).length))]
     : [t.headers, ...t.rows];
   const text = csv(rows, t.sep, t.meta?.quote, t.meta?.line);
   if (t.encoding.startsWith('utf-16')) {

@@ -1,3 +1,5 @@
+import { required } from './required.ts';
+
 const D = Math.PI / 180,
   k0 = 0.9996;
 function coefficients(a = 6378137, f = 1 / 298.257223563) {
@@ -37,8 +39,8 @@ export function toUtm(
   let X = xi,
     Y = et;
   for (let j = 1; j <= 4; j++) {
-    X += al[j - 1]! * Math.sin(2 * j * xi) * Math.cosh(2 * j * et);
-    Y += al[j - 1]! * Math.cos(2 * j * xi) * Math.sinh(2 * j * et);
+    X += required(al[j - 1]) * Math.sin(2 * j * xi) * Math.cosh(2 * j * et);
+    Y += required(al[j - 1]) * Math.cos(2 * j * xi) * Math.sinh(2 * j * et);
   }
   return { zone: z, north: lat >= 0, e: 5e5 + k0 * A * Y, n: k0 * A * X + (lat < 0 ? 1e7 : 0) };
 }
@@ -49,8 +51,8 @@ export function fromUtm(z: number, north: boolean, E: number, N: number): [numbe
   let xi = X,
     et = Y;
   for (let j = 1; j <= 4; j++) {
-    xi -= be[j - 1]! * Math.sin(2 * j * X) * Math.cosh(2 * j * Y);
-    et -= be[j - 1]! * Math.cos(2 * j * X) * Math.sinh(2 * j * Y);
+    xi -= required(be[j - 1]) * Math.sin(2 * j * X) * Math.cosh(2 * j * Y);
+    et -= required(be[j - 1]) * Math.cos(2 * j * X) * Math.sinh(2 * j * Y);
   }
   const tp = Math.sin(xi) / Math.hypot(Math.sinh(et), Math.cos(xi)),
     l = Math.atan2(Math.sinh(et), Math.cos(xi));
@@ -68,8 +70,8 @@ export const BAND = 'CDEFGHJKLMNPQRSTUVWX',
 export function fromMgrs(z: number, b: string, sq: string, d: string) {
   const h = d.length / 2,
     s = 10 ** (5 - h),
-    E = (COL[(z - 1) % 3]!.indexOf(sq[0]!) + 1) * 1e5 + (+d.slice(0, h) || 0) * s,
-    r = ((ROW.indexOf(sq[1]!) - (z % 2 ? 0 : 5) + 20) % 20) * 1e5 + (+d.slice(h) || 0) * s;
+    E = (required(COL[(z - 1) % 3]).indexOf(sq.charAt(0)) + 1) * 1e5 + (+d.slice(0, h) || 0) * s,
+    r = ((ROW.indexOf(sq.charAt(1)) - (z % 2 ? 0 : 5) + 20) % 20) * 1e5 + (+d.slice(h) || 0) * s;
   if (E < 1e5) return null;
   const north = b >= 'N',
     minLat = -80 + 8 * BAND.indexOf(b),
@@ -89,28 +91,28 @@ export function decodePlus(c: string) {
   for (; i < Math.min(10, c.length); i += 2) {
     rl /= 20;
     rn /= 20;
-    la += A32.indexOf(c[i]!) * rl;
-    lo += A32.indexOf(c[i + 1]!) * rn;
+    la += A32.indexOf(c.charAt(i)) * rl;
+    lo += A32.indexOf(c.charAt(i + 1)) * rn;
   }
   for (; i < c.length; i++) {
-    const v = A32.indexOf(c[i]!);
+    const v = A32.indexOf(c.charAt(i));
     rl /= 5;
     rn /= 4;
     la += Math.floor(v / 4) * rl;
     lo += (v % 4) * rn;
   }
-  return { lat: [la, la + rl], lon: [lo, lo + rn] };
+  return { lat: [la, la + rl], lon: [lo, lo + rn] } as const;
 }
 export function decodeGeohash(h: string) {
   const B = '0123456789bcdefghjkmnpqrstuvwxyz';
-  let a = [-90, 90],
-    o = [-180, 180],
+  let a: [number, number] = [-90, 90],
+    o: [number, number] = [-180, 180],
     ev = true;
   for (const c of h.toLowerCase()) {
     const v = B.indexOf(c);
     for (let k = 4; k >= 0; k--) {
       const r = ev ? o : a,
-        m = (r[0]! + r[1]!) / 2;
+        m = (r[0] + r[1]) / 2;
       if ((v >> k) & 1) r[0] = m;
       else r[1] = m;
       ev = !ev;
