@@ -1,5 +1,5 @@
 import { examine } from '../core/internal/check.ts';
-import { between, type Point } from '../core/internal/geo.ts';
+import { between, overlap, type Point } from '../core/internal/geo.ts';
 import { openOriginal, openSurvey, state, verified } from '../core/internal/read/survey.ts';
 import { fileOf } from '../core/internal/read/table.ts';
 import { applyPlan } from '../core/internal/repair.ts';
@@ -40,8 +40,14 @@ export function illustrate(flags: number, fix = false) {
   let distance = between(truth, required(r.p)),
     clue = 0;
   for (const e of evidence) {
-    if (!e.p || e.severity === 'look') continue;
-    const d = between(truth, e.p);
+    if (e.severity === 'look') continue;
+    let point = e.p;
+    if (e.reason === 'overlap' && options.older) {
+      const old = required(state(options.older).rows[28]);
+      point = overlap([r, old].map((row) => ({ p: required(row.p), r: row.u, side: 0 })))?.centre;
+    }
+    if (!point) continue;
+    const d = between(truth, point);
     if (d < distance) {
       clue = e.d === 5 ? 8 : e.d === 7 ? 1 : e.reason === 'equal' ? 4 : 2;
       distance = d;

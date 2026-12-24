@@ -1,11 +1,12 @@
-import { digits, scan } from './coordinates.ts';
-import { between, diagonal, overlap, type Point, typical } from './geo.ts';
+import { axis, digits, scan } from './coordinates.ts';
+import { diagonal, type Point, typical } from './geo.ts';
 import type { Evidence } from './links.ts';
 import { offset } from './locality.ts';
 import { group } from './neighbourhood.ts';
 import { base } from './read/archive.ts';
 import type { Row, State } from './read/survey.ts';
 import { get, usable, width } from './read/survey.ts';
+import { secondaryAxis } from './read/table.ts';
 import { required } from './required.ts';
 export const coords = ['decimalLatitude', 'decimalLongitude'];
 export function value(f: State, r: Row, k: string) {
@@ -27,31 +28,18 @@ export function match(f: State, other: State) {
   }
   return match;
 }
-function repeated(rows: Row[], side: number) {
-  const pts = [
-    ...new Map(
-      rows.filter((r): r is Row & { p: Point } => r.p !== null).map((r) => [r.p.join('/'), r]),
-    ).values(),
-  ];
-  const n = pts.length;
-  if (n < 2) return;
-  if (
-    n >= 6 &&
-    [1, 0.5, 0.25, 0.2, 0.1, 0.05, 0.01].some(
-      (c) => new Set(pts.map((r) => r.p.map((x) => Math.floor(x / c)).join('/'))).size === 1,
+// Detect a repeat without computing a centre or an overlap for an upload.
+// Those calculations depend on the candidate points and are confined to the invented demo.
+function repeated(rows: Row[]) {
+  const pts = rows.flatMap((r) => (r.p ? [r.p] : []));
+  const n = new Set(pts.map((p) => p.join('/'))).size;
+  if (n < 2) return false;
+  return (
+    n < 6 ||
+    ![1, 0.5, 0.25, 0.2, 0.1, 0.05, 0.01].some(
+      (c) => new Set(pts.map((p) => p.map((x) => Math.floor(x / c)).join('/'))).size === 1,
     )
-  )
-    return;
-  const p: Point = [0, 0];
-  for (const r of pts) {
-    p[0] += r.p[0] / n;
-    p[1] += r.p[1] / n;
-  }
-  const variance = pts.reduce((v, r) => v + between(r.p, p) ** 2, 0) / (2 * (n - 1));
-  const w = Math.sqrt((2 * Math.log(2) * variance) / n);
-  const region = overlap(pts.map((r) => ({ p: r.p, r: r.u, side: r.u ? 0 : r.side || side })));
-  if (region && region.half < w) return { p: region.centre, w: region.half, nine: region.nine };
-  return { p, w, nine: Math.sqrt((2 * Math.log(10) * variance) / n) };
+  );
 }
 export function inspect(f: State, hidden: Row[], open: Row[], level: number, out: Evidence[], older?: State) {
   for (const table of f.tables) {
@@ -70,14 +58,6 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
   const val = (r: Row, k: string) => value(f, r, k);
   const pics = new Map<string, Row[]>(),
     all = new Set<string>();
-  const bounds: [number, number, number, number] = [90, -90, 180, -180];
-  for (const j of open) {
-    const [a, b] = required(j.p);
-    bounds[0] = Math.min(bounds[0], a);
-    bounds[1] = Math.max(bounds[1], a);
-    bounds[2] = Math.min(bounds[2], b);
-    bounds[3] = Math.max(bounds[3], b);
-  }
   const media = f.tables[2],
     cam = !!media && !media.meta;
   const mediaEvents = cam ? group(media.rows, (r) => get(media, r, 'eventID')) : null;
@@ -125,18 +105,15 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
           p: before.p,
           w: before.u || before.precision,
         });
-      } else if (r.p && before.p && between(r.p, before.p) > 1) {
-        const result = repeated([r, before], level);
-        if (result)
-          out.push({
-            row: r,
-            d: 7,
-            reason: 'overlap',
-            keys: coords,
-            fix: 'reuse',
-            severity: 'leak',
-            ...result,
-          });
+      } else if (r.p && before.p && (r.p[0] !== before.p[0] || r.p[1] !== before.p[1])) {
+        out.push({
+          row: r,
+          d: 7,
+          reason: 'overlap',
+          keys: coords,
+          fix: 'reuse',
+          severity: 'leak',
+        });
       }
       const exposed = older.main.keys.filter(
         (k) =>
@@ -177,23 +154,25 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
     for (const [i, text] of r.cells.entries()) {
       if (!text) continue;
       const key = required(f.main.keys[i]);
+      const next = r.cells[i + 1],
+        nextKey = f.main.keys[i + 1];
+      if (
+        next &&
+        nextKey &&
+        /^field\d+$/.test(key) &&
+        /^field\d+$/.test(nextKey) &&
+        [text, next].every((v) => /^[+-]?\d{1,3}[.,]\d{3,}$/.test(digits(v.trim()))) &&
+        Math.abs(axis(text)) <= 90 &&
+        Math.abs(axis(next)) <= 180 &&
+        !secondaryAxis(f.main, i) &&
+        !secondaryAxis(f.main, i + 1)
+      )
+        add(1, 'written', [key, nextKey], 'cut');
       if (!coords.includes(key) && /[\d०-९٠-٩۰-۹]/.test(text)) {
-        for (const hit of scan(text)) {
-          const p: Point = [hit.lat, hit.lon],
-            d = r.p ? between(p, r.p) : Infinity;
-          if (
-            r.p
-              ? d > 0.01 && d <= 1.25 * (r.u || diagonal(r.p[0], Math.max(level, r.side)) / 2)
-              : !open.length ||
-                (p[0] >= bounds[0] - 1 &&
-                  p[0] <= bounds[1] + 1 &&
-                  p[1] >= bounds[2] - 1 &&
-                  p[1] <= bounds[3] + 1)
-          ) {
-            add(1, 'written', [key], 'redact', diagonal(p[0], hit.half), p);
-            break;
-          }
-        }
+        // A geographic consistency test doubles as a yes/no probe. A location
+        // outside the stated blur can also be the very clue we need to remove.
+        if (secondaryAxis(f.main, i) && usable(text)) add(1, 'written', [key], 'cut');
+        else if (scan(text).length) add(1, 'written', [key], 'redact');
         const loc = offset(digits(text));
         if (loc) add(6, 'offset', [key], 'cut', loc.half, undefined, loc.half <= 0.5 * g ? 'leak' : 'look');
       }
@@ -229,8 +208,7 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
         list.every((r) => /fixed square|fixed grid/i.test(val(r, 'dataGeneralizations')))
       )
         continue;
-      const result = repeated(list, level);
-      if (result)
+      if (repeated(list))
         for (const row of list)
           out.push({
             row,
@@ -240,7 +218,6 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
             fix: 'reuse',
             severity: 'leak',
             count: list.length - 1,
-            ...result,
           });
     }
   }
@@ -259,7 +236,7 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
         reason: loose ? 'unmatched' : 'photo',
         severity: loose ? 'look' : 'leak',
         p,
-        w: pic.error ?? diagonal(p[0], hit?.half ?? 0.00005),
+        w: pic.error,
         basis: 'written',
       });
   }

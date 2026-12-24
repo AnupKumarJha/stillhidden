@@ -46,7 +46,11 @@ export const get = (t: Table, r: string[], k: string) => r[t.keys.indexOf(k)]?.t
 export const usable = (s: string) => (s.startsWith('[') ? '' : s);
 export const label = (s: string) =>
   scan(s).length || /\d{4,}|[<>@\r\n]|^\s*[+\-=]|\d+[.,]\d{2,}/.test(digits(s)) ? '[field]' : s.slice(0, 160);
-export const width = (s: string) => 10 ** -(digits(s).split(/[.,]/)[1]?.match(/^\d+/)?.[0].length ?? 0);
+export function width(s: string) {
+  const parts = digits(s).match(/\d+(?:[.,]\d+)?/g) ?? [];
+  const places = parts.at(-1)?.split(/[.,]/)[1]?.length ?? 0;
+  return 10 ** -places / 60 ** Math.max(0, parts.length - 1);
+}
 export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}): Survey {
   if (!input.length) throw new InputProblem('empty');
   const zipped = input.length === 1 && /\.zip$/i.test(required(input[0]).name);
@@ -159,11 +163,12 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
       warn('position');
       if (Math.abs(lat) > 90 && Math.abs(lat) <= 180 && Math.abs(lon) <= 90) swaps++;
     }
-    const u = Number(digits(get(pos, record, 'coordinateUncertaintyInMeters')).replace(',', '.')) || 0;
+    const u = Number(digits(get(pos, record, 'coordinateUncertaintyInMeters')).replace(',', '.'));
     if (u < 0 || !Number.isFinite(u)) throw new InputProblem('position', [line]);
     const mark = v('dataGeneralizations'),
       marked = Boolean(mark || v('informationWithheld')),
-      precision = p ? diagonal(lat, Math.min(width(a), width(b))) : 0;
+      // Use a common scale. A latitude-specific distance can disclose latitude.
+      precision = p ? diagonal(0, Math.min(width(a), width(b))) : 0;
     const named = /(\d+(?:\.\d+)?)\s*(°|deg|km|m\b)/i.exec(mark);
     const side = u
       ? (u * Math.SQRT2) / 111320

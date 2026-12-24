@@ -38,6 +38,17 @@ for (const key of 'coreid year month day startDayOfYear endDayOfYear information
   ' ',
 ))
   if (!names.has(normal(key))) names.set(normal(key), key);
+export function secondaryAxis(table: Table, i: number) {
+  const h = normal(required(table.headers[i]).replace(/ \(\d+\)$/, ''));
+  const role = names.get(h);
+  return (
+    role === 'decimalLatitude' ||
+    role === 'decimalLongitude' ||
+    /^(verbatim|original|private|exact|true|gps|raw)(?:decimal)?(lat|lon|lng|latitude|longitude|latitud|longitud)$/.test(
+      h,
+    )
+  );
+}
 export function decode(bytes: Uint8Array, problems: Problem[], enc?: string) {
   const label =
     bytes[0] === 255 && bytes[1] === 254
@@ -156,6 +167,7 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
   for (const [role, name] of Object.entries(opts.columns ?? {}))
     if (!Object.hasOwn(aliases, role) || (name && !headers.includes(name))) throw new InputProblem('option');
   const seen = new Map<string, number>();
+  const assigned = new Set<string>();
   const keys = headers.map((raw, i) => {
     const h = raw.trim() || `column ${i + 1}`,
       n = (seen.get(h) ?? 0) + 1;
@@ -163,7 +175,10 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
     headers[i] = n === 1 ? h : `${h} (${n})`;
     const role = Object.entries(opts.columns ?? {}).find(([, v]) => v === headers[i])?.[0];
     const auto = names.get(normal(h));
-    return role || (auto && !Object.hasOwn(opts.columns ?? {}, auto) && n === 1 ? auto : `field${i + 1}`);
+    const key = role || (auto && !Object.hasOwn(opts.columns ?? {}, auto) ? auto : undefined);
+    if (!key || assigned.has(key)) return `field${i + 1}`;
+    assigned.add(key);
+    return key;
   });
   if (
     !meta &&
@@ -171,8 +186,9 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
     keys.some(
       (k, i) =>
         /^decimal/.test(k) &&
-        Number.isNaN(parseFloat(required(required(rows[0])[i]).replace(',', '.'))) &&
-        /[a-z]/i.test(required(required(rows[0])[i])) &&
+        /^(?:lat(?:itude|itud)?|lon(?:gitude|gitud)?|degrees?|grados?|decimal degrees?|dd|°)(?:\s*\((?:deg|°)\))?$/i.test(
+          required(required(rows[0])[i]).trim(),
+        ) &&
         rows.slice(1, 5).every((r) => Number.isFinite(parseFloat(required(r[i]).replace(',', '.')))),
     )
   ) {

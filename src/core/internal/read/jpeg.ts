@@ -69,7 +69,7 @@ function metadata(b: Uint8Array, out: Photo) {
   const a = axis(2),
     c = axis(4);
   if (Math.abs(a) <= 90 && Math.abs(c) <= 180) out.point = [a, c];
-  if (Number.isFinite(fraction(31))) out.error = fraction(31);
+  if (Number.isFinite(fraction(31)) && fraction(31) > 0) out.error = fraction(31);
   if (tags.has(7)) out.gpsTime = [0, 1, 2].map((i) => fraction(7, i));
   if (tags.has(29)) out.gpsDate = ascii(required(tags.get(29)), 10);
 }
@@ -110,7 +110,8 @@ export function jpeg(b: Uint8Array): Photo {
         if (tag === 225) {
           if (first) metadata(data, out);
           else readTrailer(out, data);
-        } else if (tag === 254 || tag === 237) {
+        }
+        if (tag === 254 || (tag >= 224 && tag <= 239)) {
           const hit = scan(decode(data))[0];
           if (hit && !out.point) out.point = [hit.lat, hit.lon];
         }
@@ -121,16 +122,14 @@ export function jpeg(b: Uint8Array): Photo {
           )
             i++;
         }
-        if (
-          first &&
-          (tag < 224 || tag === 224 || (tag === 226 && decode(data.subarray(0, 11)) === 'ICC_PROFILE'))
-        )
-          parts.push(b.subarray(start, i));
+        // APP segments can contain arbitrary text, profiles or thumbnails.
+        // Rebuild orientation below and keep just the image stream.
+        if (first && tag < 224) parts.push(b.subarray(start, i));
       }
       if (!ended) throw Error();
     }
     if (!ended) throw Error();
-    if (out.orientation)
+    if (out.orientation && out.orientation <= 8)
       parts.splice(
         1,
         0,

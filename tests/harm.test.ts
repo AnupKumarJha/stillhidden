@@ -239,3 +239,100 @@ it('checks an enclosing photo folder even when the image itself is clean', async
   expect(cleaned.files[0]?.name).toBe('image-0.jpg');
   expect(cleaned.recheck.outcome).toBe('no-leak-found');
 });
+
+it('written positions give the same warning and repair regardless of latitude or distance from the blur', () => {
+  const replies = new Set<string>();
+  for (const lat of ['-12.40000', '-12.41111', '-12.45551', '-12.98423']) {
+    const survey = api.openSurvey([
+      fileOf(
+        's.csv',
+        `id,species,lat,lon,accuracy,remarks\na,hidden,-12.4,-118.7,15500,"geo:${lat},-118.70000"`,
+      ),
+    ]);
+    const o = { sensitive: ['hidden'], salt: 'test' };
+    const result = api.checkSurvey(survey, o);
+    expect(result.findings).toMatchObject([{ reason: 'written', within: null }]);
+    const plans = api.planRepairs(survey, o);
+    replies.add(JSON.stringify([result, plans, ...plans.map((p) => api.applyPlan(survey, p.name, o))]));
+  }
+  expect(replies.size).toBe(1);
+});
+
+it('strips APP metadata and never infers a GPS error from an unstated precision', async () => {
+  const { readFileSync } = await import('node:fs');
+  const base = readFileSync('data/photos/no-metadata.jpg');
+  const replies = new Set<string>();
+  for (const tag of [224, 225, 226, 237, 254]) {
+    for (const lat of ['-12.40123', '-12.43333']) {
+      const text = Buffer.from(`ICC_PROFILE\0geo:${lat},-118.74001`);
+      const bytes = Buffer.concat([
+        base.subarray(0, 2),
+        Buffer.from([255, tag, 0, text.length + 2]),
+        text,
+        base.subarray(2),
+      ]);
+      const survey = api.openSurvey([{ name: 'photo.jpg', bytes }]);
+      const o = { sensitive: 'all' as const, salt: 'test' };
+      const result = api.checkSurvey(survey, o);
+      expect(result.findings).toMatchObject([{ reason: 'photo', within: null }]);
+      const output = api.applyPlan(survey, 'links', o);
+      expect(new TextDecoder().decode(required(output.files[0]).bytes)).not.toContain(lat);
+      replies.add(JSON.stringify([result, output]));
+    }
+  }
+  expect(replies.size).toBe(1);
+});
+
+it('drops alternate coordinate axes and handles DMS in the first data row', () => {
+  for (const columns of [
+    'latitude,longitude',
+    'lat,lon',
+    'verbatimLatitude,verbatimLongitude',
+    'latitud,longitud',
+  ]) {
+    const survey = api.openSurvey([
+      fileOf(
+        's.csv',
+        `id,species,lat,lon,${columns}\na,hidden,S 12 25 31,W 118 42 35,-12.45551,-118.64401\nb,open,11.0289,-117.8292,,\nc,open,11.0281,-117.9811,,`,
+      ),
+    ]);
+    expect(survey.rows).toBe(3);
+    const o = { sensitive: ['hidden'], level: 0.1 as const, salt: 'test' };
+    expect(api.checkSurvey(survey, o).findings.map((x) => x.reason)).toEqual([
+      'precision',
+      'written',
+      'written',
+    ]);
+    const output = api.applyPlan(survey, 'links', o);
+    expect(new TextDecoder().decode(required(output.files[0]).bytes)).not.toMatch(/25 31|42 35|45551|64401/);
+  }
+});
+
+it('neither edited repeats nor alternate older files return a range to a centre', () => {
+  const open = (x: string) => api.openSurvey([fileOf('s.csv', `id,species,lat,lon,accuracy\n${x}`)]);
+  const o = { sensitive: ['hidden'], salt: 'test' };
+  const a = 'a,hidden,-12.4,-118.7,15500';
+  const replies = new Set<string>();
+  for (const lat of ['-12.41', '-12.46', '-12.75']) {
+    const b = `a,hidden,${lat},-118.65,15500`;
+    const repeat = api.checkSurvey(open(`${a}\n${b}`), o);
+    const older = api.checkSurvey(open(a), { ...o, older: open(b) });
+    expect(repeat.findings[0]?.reason).toBe('repeat');
+    expect(older.findings[0]?.reason).toBe('overlap');
+    replies.add(JSON.stringify([repeat, older]));
+  }
+  expect(replies.size).toBe(1);
+});
+
+it('withholds adjacent unlabeled high-precision axes without exposing their values', () => {
+  const s = api.openSurvey([
+    fileOf(
+      's.csv',
+      'id,species,lat,lon,accuracy,note,other\na,hidden,-12.4,-118.7,15500,-12.45551,-118.64401',
+    ),
+  ]);
+  const opts = { sensitive: ['hidden'], salt: 'test' };
+  expect(api.checkSurvey(s, opts).findings[0]?.columns).toEqual(['note', 'other']);
+  const after = api.applyPlan(s, 'links', opts);
+  expect(new TextDecoder().decode(required(after.files[0]).bytes)).not.toMatch(/45551|64401/);
+});
