@@ -30,13 +30,14 @@ export const set = (t: Table, r: string[], k: string, v: string) => {
 export function grid(t: Table, r: string[], level: Level) {
   const a = axis(get(t, r, 'decimalLatitude')),
     b = axis(get(t, r, 'decimalLongitude'));
-  if (!Number.isFinite(a + b) || !(a || b)) return;
-  if (Number(get(t, r, 'coordinateUncertaintyInMeters')) >= toSquare(a, b, level).uncertainty) return;
+  if (!Number.isFinite(a + b) || !(a || b)) return false;
   const sq = toSquare(a, b, level);
-  const u = Number(get(t, r, 'coordinateUncertaintyInMeters')) || 0;
+  const u = Number(digits(get(t, r, 'coordinateUncertaintyInMeters')).replace(',', '.')) || 0;
+  if (u >= sq.uncertainty && a === Number(sq.latitude) && b === Number(sq.longitude)) return false;
   set(t, r, 'decimalLatitude', sq.latitude);
   set(t, r, 'decimalLongitude', sq.longitude);
   set(t, r, 'coordinateUncertaintyInMeters', String(sq.uncertainty + Math.ceil(u)));
+  return true;
 }
 export function redact(s: string) {
   // Normalisation preserves one UTF-16 unit per input character. Use the

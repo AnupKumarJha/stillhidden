@@ -336,3 +336,41 @@ it('withholds adjacent unlabeled high-precision axes without exposing their valu
   const after = api.applyPlan(s, 'links', opts);
   expect(new TextDecoder().decode(required(after.files[0]).bytes)).not.toMatch(/45551|64401/);
 });
+
+it('an uncertainty tag on any one open row cannot identify which record helped', () => {
+  const results = new Set<string>();
+  for (const tag of [21, 47, 143, 1600, 9000]) {
+    for (const selected of [false, true]) {
+      const s = api.openSurvey([
+        fileOf(
+          's.csv',
+          [
+            'id,species,lat,lon,accuracy,observer,date,eventID',
+            'a,hidden,-12.4,-118.7,12000,team,2026-03-11T10:00,E',
+            `b,open,-12.41111,-118.72001,${selected ? tag : 92},team,2026-03-11T10:00,E`,
+            `c,open,-12.45679,-118.7,${selected ? 92 : tag},team,2026-03-11T11:37,F`,
+          ].join('\n'),
+        ),
+      ]);
+      const opts = { sensitive: ['hidden'], level: 0.1 as const, salt: 'test' };
+      const result = api.checkSurvey(s, opts);
+      expect(result.findings.find((x) => x.reason === 'time')).toMatchObject({
+        within: null,
+        usuallyWithin: null,
+      });
+      const plans = api.planRepairs(s, opts);
+      // The cleaned survey itself retains user-supplied open rows.
+      results.add(
+        JSON.stringify([
+          result,
+          plans,
+          ...plans.map((p) => {
+            const { note, recheck, privateKey } = api.applyPlan(s, p.name, opts);
+            return { note, recheck, privateKey };
+          }),
+        ]),
+      );
+    }
+  }
+  expect(results.size).toBe(1);
+});

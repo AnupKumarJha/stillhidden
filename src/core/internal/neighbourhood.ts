@@ -94,10 +94,9 @@ export function neighbourhood(hidden: Row[], open: Row[], side: number, out: Evi
       const sample = thin(js, 200),
         p = centre(sample),
         errors = sample.map((j) => between(p, required(j.p)));
-      const min = med(sample.map(precision));
       stats = {
-        w: Math.max(1, min, med(errors)),
-        nine: Math.max(min, pct(errors, 0.9)),
+        w: Math.max(1, med(errors)),
+        nine: Math.max(1, pct(errors, 0.9)),
         q: pct(errors, 0.75),
         p,
       };

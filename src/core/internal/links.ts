@@ -1,6 +1,6 @@
 import type { DetectorNumber, Finding, ReasonCode, RepairCode, SelfTest, Severity } from '../types.ts';
 import { between, med, type Point, pct } from './geo.ts';
-import { centre, group, lower, neighbourhood, precision, thin } from './neighbourhood.ts';
+import { centre, group, lower, neighbourhood, thin } from './neighbourhood.ts';
 import { type Row, type State, usable } from './read/survey.ts';
 import { required } from './required.ts';
 export type Evidence = {
@@ -81,8 +81,7 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
       const k = bin(g.gap),
         t = summaries.get(k),
         other = !t?.ok && reason === 'time' && keys.includes('recordedBy');
-      const min = med(js.map(precision)),
-        p = centre(js),
+      const p = centre(js),
         fl = required(floor.get(r));
       let w = t?.w ?? Infinity,
         nine = t?.nine ?? Infinity,
@@ -94,8 +93,8 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
         nine = pct(e, 0.9);
         q = pct(e, 0.75);
       }
-      w = Math.max(w, min);
-      nine = Math.max(nine, min);
+      w = Math.max(w, 1);
+      nine = Math.max(nine, 1);
       const strong = (other || (!!t && t.w <= 0.5 * t.base)) && w <= 0.5 * fl && q <= base(r);
       const strict = (time || known.test(keys[0] ?? '')) && w < 0.9 * fl;
       const weak = !t?.ok && !other;

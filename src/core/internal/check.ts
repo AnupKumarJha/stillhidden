@@ -10,6 +10,7 @@ import {
 import { inspect } from './detect.ts';
 import { med } from './geo.ts';
 import { type Evidence, links } from './links.ts';
+import { precision } from './neighbourhood.ts';
 import { label, selection, state, verified } from './read/survey.ts';
 export const rasd = 'http://rs.gbif.org/vocabulary/dwc/rasd/';
 export function examine(survey: Survey, o: CheckOptions, removed = false) {
@@ -34,6 +35,10 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
     evidence,
     o.older ? state(o.older) : undefined,
   );
+  // A precision supplied for a single open row must not tag it as the
+  // helper. Check calibrated ranges against the entire open file. Never
+  // substitute a helper's own precision or the spread of the selected group.
+  const coarsest = open.reduce((max, r) => Math.max(max, precision(r)), 0);
   const findings = evidence.map((e, i): Finding => {
     const code =
       e.d === 6 || (e.d === 2 && e.keys.some((k) => k === 'habitat' || k.startsWith('field')))
@@ -43,6 +48,8 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
           : [3, 4].includes(e.d)
             ? 'speciesLocation'
             : null;
+    const localSpread = e.reason === 'surroundings' || (e.reason === 'equal' && (e.count ?? 0) >= 3);
+    const hideRange = localSpread || (e.d === 2 && (e.w ?? 0) < coarsest);
     const columns = e.keys.map((k) => label(f.main.headers[f.main.keys.indexOf(k)] ?? k));
     return {
       id: [e.d, String(e.row?.line ?? 0).padStart(6, '0'), e.reason, i].join('-'),
@@ -53,9 +60,9 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
       detector: e.d,
       severity: e.severity,
       helpers: e.count ?? 0,
-      within: e.w ?? null,
-      usuallyWithin: e.nine ?? null,
-      basis: e.basis ?? 'this-file',
+      within: hideRange ? null : (e.w ?? null),
+      usuallyWithin: hideRange ? null : (e.nine ?? null),
+      basis: hideRange ? 'none' : (e.basis ?? 'this-file'),
       measured: null,
       alreadyPublic: e.public ?? false,
       leakType: code

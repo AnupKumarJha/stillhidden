@@ -13,7 +13,7 @@ import { examine } from './check.ts';
 import { scan } from './coordinates.ts';
 import { match, value } from './detect.ts';
 import { camera, clone, grid, redact, reduce, set, writeCopy } from './edits.ts';
-import { levels, med, toSquare } from './geo.ts';
+import { diagonal, levels, med, toSquare } from './geo.ts';
 import type { Evidence } from './links.ts';
 import { type Change, note } from './note.ts';
 import { base, zip } from './read/archive.ts';
@@ -97,9 +97,11 @@ function perform(s: Survey, name: PlanName, o: Options) {
           name === 'links-neighbours' &&
           r.p &&
           squares.has(JSON.stringify(toSquare(...r.p, level))) &&
-          r.side < level
+          // A large uncertainty can accompany very precise written axes.
+          // Treat neighbours by grid membership, independent of a link.
+          r.precision < diagonal(0, level) &&
+          grid(t, cells, level)
         ) {
-          grid(t, cells, level);
           others++;
           record('grid', id);
         }
