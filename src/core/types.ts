@@ -97,7 +97,6 @@ export interface SelfTest {
   family: string;
 }
 export interface CheckResult {
-  readonly cohortMedian?: number;
   readonly toolVersion: string;
   readonly outcome: 'no-leak-found' | 'leaks-found'; // leaks-found if any leak or narrows
   readonly level: Level;

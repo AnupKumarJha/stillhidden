@@ -8,7 +8,7 @@ import {
   version,
 } from '../types.ts';
 import { inspect } from './detect.ts';
-import { between, med } from './geo.ts';
+import { med } from './geo.ts';
 import { type Evidence, links } from './links.ts';
 import { label, selection, state, verified } from './read/survey.ts';
 export const rasd = 'http://rs.gbif.org/vocabulary/dwc/rasd/';
@@ -17,7 +17,7 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
     { hidden, level } = removed ? { hidden: [], level: o.level ?? 0.1 } : selection(f, o),
     set = new Set(hidden),
     open = f.rows.filter((r) => !set.has(r) && r.p);
-  const original = o.original ? verified(survey, o.original, hidden) : null;
+  if (o.original) verified(survey, o.original, hidden);
   const evidence: Evidence[] = [];
   const side = med(hidden.map((r) => (r.side >= 0.001 ? r.side : level))) || level;
   o.onProgress?.('links', 0, f.rows.length);
@@ -54,19 +54,9 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
       repair: e.fix,
     };
   });
-  // A guessed "original" can turn individual errors into a ranging oracle.
-  // Release a cohort median only, never a distance to an individual input.
-  let cohortMedian: number | undefined;
-  if (original) {
-    const errors = new Map<number, number>();
-    for (const e of evidence) {
-      const p = e.row && original.get(e.row);
-      if (p && e.p && e.row)
-        errors.set(e.row.line, Math.min(errors.get(e.row.line) ?? Infinity, between(e.p, p)));
-    }
-    if (errors.size >= 30 && errors.size === hidden.length)
-      cohortMedian = Number(med([...errors.values()]).toPrecision(2));
-  }
+  // Any distance computed against a supplied "original" — even a cohort median —
+  // acts as a ranging oracle under repeated probing with fabricated files.
+  // Never emit measured distances in the public check result.
   const leaks = findings.filter((x) => x.severity !== 'look');
   const notChecked: Array<CheckResult['notChecked'][number]> = [
     { code: 'pixels' },
@@ -97,7 +87,6 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
     return { number, ran: !whyNot, whyNot, findings: findings.filter((e) => e.detector === number).length };
   });
   const result: CheckResult = {
-    cohortMedian,
     toolVersion: version,
     level,
     sensitiveRows: hidden.length,

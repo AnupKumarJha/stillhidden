@@ -16,7 +16,7 @@ Publishers with small budgets may have no practical way to test their own export
 
 There is no dataset search, download by address, bulk mode, map service, terrain model or lookup of rare species. No server receives the survey. The application does not draw the place it inferred or provide directions or helper row numbers. A report can identify fields, rows and distances. It omits cell values, original filenames and species names. The example is invented. The frozen comparison uses common species with identifying information and absolute positions removed.
 
-We also restrict measurement against private originals. Individual measurements could be abused by supplying guesses as if they were private data. The public interface does not provide that feedback. Never distribute the original, an identifier crosswalk, a screen capture of a loaded file or working notes.
+We also disable distance measurement against private originals in the public interface. Both individual measurements and group medians can be abused as a ranging oracle by supplying fabricated guesses as if they were private data. A validated original is used only to snap repeated blurs to one grid square, which depends solely on the user's supplied coordinate. Never distribute the original, an identifier crosswalk, a screen capture of a loaded file or working notes.
 
 ## What this does not prevent
 

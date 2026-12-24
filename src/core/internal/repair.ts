@@ -17,7 +17,7 @@ import { levels, med, toSquare } from './geo.ts';
 import type { Evidence } from './links.ts';
 import { type Change, note } from './note.ts';
 import { base, zip } from './read/archive.ts';
-import { get, openSurvey, type Row, state } from './read/survey.ts';
+import { get, openSurvey, type Row, state, verified } from './read/survey.ts';
 import { csv, fileOf } from './read/table.ts';
 import { required } from './required.ts';
 export const hash = (s: string) => bytesToHex(sha256(new TextEncoder().encode(s)));
@@ -29,6 +29,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
     before = start.result,
     drop = name === 'leave-out',
     cam = s.kind === 'camera-trap-package';
+  const originalPoints = o.original ? verified(s, o.original, start.hidden) : null;
   const teams = new Map(
     start.hidden.map((r) => [value(start.f, r, 'occurrenceID'), value(start.f, r, 'recordedBy')]),
   );
@@ -127,14 +128,23 @@ function perform(s: Survey, name: PlanName, o: Options) {
       }
       for (const e of findings) {
         if (e.reason === 'repeat') {
-          const k = required(e.keys[0]),
-            group = `${k}|${value(f, r, k)}`,
-            source = first.get(group);
-          if (!source) first.set(group, r);
-          else
-            for (const field of ['decimalLatitude', 'decimalLongitude', 'coordinateUncertaintyInMeters'])
-              update(field, value(f, source, field));
-          record('cut', who);
+          const origPt = passes === 1 ? originalPoints?.get(r) : undefined;
+          if (origPt) {
+            const sq = toSquare(...origPt, level);
+            update('decimalLatitude', sq.latitude);
+            update('decimalLongitude', sq.longitude);
+            update('coordinateUncertaintyInMeters', String(sq.uncertainty));
+            record('grid', who);
+          } else {
+            const k = required(e.keys[0]),
+              group = `${k}|${value(f, r, k)}`,
+              source = first.get(group);
+            if (!source) first.set(group, r);
+            else
+              for (const field of ['decimalLatitude', 'decimalLongitude', 'coordinateUncertaintyInMeters'])
+                update(field, value(f, source, field));
+            record('cut', who);
+          }
         }
         if (e.fix === 'cut' || e.fix === 'redact' || e.fix === 'round')
           for (const k of e.keys) {
@@ -209,7 +219,6 @@ function perform(s: Survey, name: PlanName, o: Options) {
         evidence: [],
         result: {
           ...before,
-          cohortMedian: undefined,
           selfTest: null,
           detectors: before.detectors.map((d) => ({
             ...d,

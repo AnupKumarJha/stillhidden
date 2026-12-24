@@ -64,7 +64,7 @@ The London projection example differs in easting and band. A simple uniform-cell
 
 You decide what is sensitive locally. Extinction risk alone does not answer that question. These checks miss clues in pictures, terrain, place names and knowledge outside the file. A printed distance is an estimate. Review missing checks and have someone who knows the place review the file. Earlier copies may need to be withdrawn.
 
-Reports identify fields and row numbers. They exclude inferred positions and helper identities. The cleaned survey still contains records and needs a separate disclosure review. Private-original measurement is restricted to group medians. Do not post real records in issues. See [limits](docs/LIMITS.md), [misuse and private reporting](docs/MISUSE.md) and [security](SECURITY.md).
+Reports identify fields and row numbers. They exclude inferred positions and helper identities. The cleaned survey still contains records and needs a separate disclosure review. Private-original distance feedback is disabled in the public interface because even group medians act as a ranging oracle under repeated probing. Do not post real records in issues. See [limits](docs/LIMITS.md), [misuse and private reporting](docs/MISUSE.md) and [security](SECURITY.md).
 
 ## How it works
 

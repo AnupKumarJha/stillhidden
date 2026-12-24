@@ -149,11 +149,6 @@ export function Results({
           <p>{limitations(r, l)}</p>
           <p>{t.contact}</p>
           {first && <p>{reasonText(first, l)}</p>}
-          {r.cohortMedian !== undefined && (
-            <p>
-              {t.cohort} · {distance(r.cohortMedian)}
-            </p>
-          )}
           {r.findings.some((f) => f.alreadyPublic) && <p class="alarm">{t.already}</p>}
         </div>
         {r.closest !== null && <Grid d={r.closest} />}

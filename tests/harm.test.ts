@@ -104,6 +104,77 @@ it('harm-4 changing a supposed original does not supply individual ranges', () =
   }
   expect(outputs.size).toBe(1);
 });
+it('harm-4b duplicated hidden rows and 30+ row surveys cannot be probed as a median oracle', () => {
+  // 30x duplicated single hidden row (Attack A) and 35 distinct hidden rows (Attack A2)
+  const openRows = Array.from({ length: 20 }, (_, i) => [
+    `O${i}`,
+    'open',
+    (10.1 + i * 0.005).toFixed(5),
+    (40.1 + i * 0.005).toFixed(5),
+    '25',
+    `S${i % 5}`,
+  ]);
+  const hiddenRows = Array.from({ length: 35 }, (_, i) => [
+    `H${i}`,
+    'hidden',
+    '10.1',
+    '40.1',
+    '15500',
+    `S${i % 5}`,
+  ]);
+  const survey = api.openSurvey([
+    fileOf(
+      's.csv',
+      [
+        'id,species,lat,lon,accuracy,locationID',
+        ...openRows.map((r) => r.join(',')),
+        ...hiddenRows.map((r) => r.join(',')),
+      ].join('\n'),
+    ),
+  ]);
+  const outputs = new Set<string>();
+  for (let k = 0; k < 25; k++) {
+    const orig = api.openOriginal(
+      [
+        fileOf(
+          'orig.csv',
+          [
+            'id,lat,lon',
+            ...openRows.map((r) => [r[0], r[2], r[3]].join(',')),
+            ...hiddenRows.map((r, i) =>
+              [
+                r[0],
+                i === 0 ? (10.1 + Math.sin(k) * 0.08).toFixed(5) : r[2],
+                i === 0 ? (40.1 + Math.cos(k) * 0.08).toFixed(5) : r[3],
+              ].join(','),
+            ),
+          ].join('\n'),
+        ),
+      ],
+      survey,
+    );
+    const res = api.checkSurvey(survey, { original: orig, sensitive: ['hidden'] });
+    expect('cohortMedian' in res).toBe(false);
+    outputs.add(JSON.stringify(res));
+  }
+  expect(outputs.size).toBe(1);
+
+  // Reject a fake original whose open rows disagree with the published survey (< 95% agreement)
+  const badOrig = api.openOriginal(
+    [
+      fileOf(
+        'bad.csv',
+        [
+          'id,lat,lon',
+          ...openRows.map((r, i) => [r[0], i < 2 ? '10.9' : r[2], r[3]].join(',')),
+          ...hiddenRows.map((r) => [r[0], r[2], r[3]].join(',')),
+        ].join('\n'),
+      ),
+    ],
+    survey,
+  );
+  expect(() => api.checkSurvey(survey, { original: badOrig, sensitive: ['hidden'] })).toThrow();
+});
 it('harm-3 and harm-6 refuse bulk inputs and never promise protection', () => {
   const f = fileOf('one.csv', 'a,b\nx,y');
   expect(() => api.openSurvey([f, { ...f, name: 'two.csv' }])).toThrow();

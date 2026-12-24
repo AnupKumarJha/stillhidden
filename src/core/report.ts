@@ -147,7 +147,7 @@ const missing: Record<NotCheckedCode, Pair> = {
   missing: ['missing photographs', 'fotos ausentes'],
   unreadable: ['unreadable pictures', 'fotos ilegibles'],
   unsupported: ['other media', 'otros medios'],
-  'private-distance': ['individual private distances withheld', 'distancias privadas individuales omitidas'],
+  'private-distance': ['private-original distances withheld', 'distancias al original privado omitidas'],
   'unmatched-original': ['unmatched originals', 'originales sin pareja'],
   'no-photo': ['no photographs supplied', 'sin fotos'],
   'no-open': ['no other row shows a place', 'ninguna otra fila muestra un lugar'],
