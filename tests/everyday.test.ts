@@ -144,6 +144,28 @@ describe('each side of every threshold', () => {
     expect(at(half * 0.95)).toBe(true);
     expect(at(half * 1.05)).toBe(false);
   });
+  it('calls a time a leak only when it beats the other rows nearby', () => {
+    // Twenty stops 300 m apart. Walked in order, the clock gives the place
+    // away. Visited in a scattered order, it adds little to the map.
+    const walk = (step: number) =>
+      checkSurvey(
+        read([
+          ['scientificName', 'recordedBy', 'eventDate', place.lat, place.lon, place.u],
+          ['Orchis ficta', 'Ana', '2026-03-14T05:35', 0.1, 10.1, 7900],
+          ...Array.from({ length: 20 }, (_, i) => [
+            'Avis communis',
+            'Ana',
+            new Date(Date.UTC(2026, 2, 14, 4, i * 10)).toISOString().slice(0, 16),
+            (0.1 + degrees(300) * (((i * step) % 20) - 9.5)).toFixed(6),
+            '10.100000',
+            10,
+          ]),
+        ]),
+        o,
+      ).findings.find((f) => f.reason === 'time')?.severity;
+    expect(walk(1)).toBe('leak');
+    expect(walk(7)).not.toBe('leak');
+  });
   it('links the same person across twelve hours and no longer', () => {
     const at = (time: string) =>
       checkSurvey(
