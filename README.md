@@ -30,12 +30,12 @@ node bin/cli.js check corrected/survey-second-copy.csv --sensitive "Lucernictis 
 
 The checks exit 1 before repair and 0 after repair. Choose a new output directory each time. Pass one dataset per invocation. Use `--lang es` for Spanish reports and `--format json` for automation.
 
-| Exit | Meaning                                                       |
-| ---- | ------------------------------------------------------------- |
-| 0    | No leak detected, or selected records omitted. Read the report.  |
-| 1    | A leak or narrowing clue was found.                           |
-| 2    | Invalid input or insufficient evidence. No conclusion.                      |
-| 3    | Output written, but findings or an earlier disclosure remain. |
+| Exit | Meaning                                                         |
+| ---- | --------------------------------------------------------------- |
+| 0    | No leak detected, or selected records omitted. Read the report. |
+| 1    | A leak or narrowing clue was found.                             |
+| 2    | Invalid input or insufficient evidence. No conclusion.          |
+| 3    | Output written, but findings or an earlier disclosure remain.   |
 
 **Library.** In another project run `npm install github:AnupKumarJha/stillhidden`. With a local survey in the current directory, this ES module prints the count of affected rows.
 
