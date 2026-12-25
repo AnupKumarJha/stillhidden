@@ -119,9 +119,6 @@ function Table({ rows }: { rows: Finding[] }) {
   const measured = rows.some((x) => x.within !== null || x.usuallyWithin !== null);
   const columns: [string, (x: Finding) => preact.ComponentChildren][] = [
     [t.row, (x) => x.row ?? '—'],
-    ...(f.columns.length
-      ? [[t.field, (x: Finding) => x.columns.join(', ')] as [string, (x: Finding) => string]]
-      : []),
     [t.severity, (x) => (x.severity === 'look' ? t.review : t[x.severity])],
     ...(measured
       ? ([

@@ -86,7 +86,6 @@ export const es: typeof en = {
     'Busca carteles y texto en las fotos. Pide al portal que retire las copias anteriores. Pide a alguien que conozca el sitio que revise las localidades.',
   choose: 'Aplicar y revisar',
   row: 'Fila',
-  field: 'Columnas',
   half: 'Estimación o error declarado',
   nine: 'Nueve de cada diez',
   fixField: 'Corrección',

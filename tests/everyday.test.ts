@@ -7,6 +7,7 @@ import {
   openOriginal,
   openSurvey,
   planRepairs,
+  writeReport,
 } from '../src/core/index.ts';
 import { typical } from '../src/core/internal/geo.ts';
 import { clock, stamp } from '../src/core/internal/read/date.ts';
@@ -109,6 +110,18 @@ describe('one open row is enough', () => {
   });
 });
 
+it('credits the self-test to the station, and to nothing once the station is gone', () => {
+  const rows: (string | number)[][] = [['scientificName', 'Estación', place.lat, place.lon, place.u]];
+  for (let i = 0; i < 40; i++) rows.push(['Avis communis', `CT-${i % 8}`, 5.08123 + (i % 8), -74.12345, 30]);
+  const s = read([...rows, ['Orchis ficta', 'CT-3', 8.1, -74.1, 8000]]);
+  const found = checkSurvey(s, o);
+  expect(found.selfTest).toMatchObject({ columns: ['Estación'], samePlace: true, tested: 40 });
+  expect(writeReport(found, { format: 'text', language: 'en' })).toContain('at the same recorded position');
+  expect(writeReport(found, { format: 'text', language: 'en' })).not.toMatch(/within 0 m/);
+  const { recheck } = applyPlan(s, 'links', o);
+  expect(recheck.findings.some((f) => f.columns.includes('Estación'))).toBe(false);
+  expect(recheck.selfTest).toBeNull();
+});
 describe('each side of every threshold', () => {
   const half = 0.5 * typical(0, 0.1);
   const degrees = (m: number) => m / 111320;

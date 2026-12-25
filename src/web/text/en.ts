@@ -84,7 +84,6 @@ export const en = {
     'Check pictures for signs and text. Ask the portal to remove older copies. Have someone who knows the site read the localities.',
   choose: 'Apply and recheck',
   row: 'Row',
-  field: 'Columns',
   half: 'Estimate or stated error',
   nine: 'Nine in ten',
   fixField: 'Repair',

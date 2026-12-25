@@ -38,7 +38,7 @@ type Guess = { helpers: Row[]; gap?: number; everywhere?: number };
 /** Station names are typed as CT-09, CT 09 and ct_09. Compare what is left without the joints. */
 const parts = (s: string) => [...s.normalize('NFC').matchAll(/\p{L}+|\p{N}+/gu)];
 const telling = (key: string) => (/\p{N}/u.test(key) ? /\p{L}/u.test(key) : key.length >= 5);
-type Trial = { e: number[]; floor: number[]; values: Set<string> };
+type Trial = { e: number[]; fair: number[]; floor: number[]; values: Set<string> };
 export function links(
   f: State,
   hidden: Row[],
@@ -77,20 +77,23 @@ export function links(
       const g = guess(r);
       if (!g?.helpers.length) continue;
       const k = bin(g.gap),
-        t: Trial = bins.get(k) ?? { e: [], floor: [], values: new Set() };
+        t: Trial = bins.get(k) ?? { e: [], fair: [], floor: [], values: new Set() };
       t.e.push(between(required(r.p), centre(g.helpers)));
       t.floor.push(baseline(r));
+      // Where every row nearby stands on one spot, any clue finds it. Only a
+      // column that belongs to the place can take the credit there.
+      if (located || baseline(r) > recorded) t.fair.push(required(t.e.at(-1)));
       t.values.add(key(r));
       bins.set(k, t);
     }
     for (const t of bins.values())
-      if (t.e.length >= 30 && t.values.size >= 2) {
-        const half = med(t.e);
+      if (t.fair.length >= 30 && t.values.size >= 2) {
+        const half = med(t.fair);
         if (!self || half < self.half || (half === self.half && place.test(keys[0] ?? '') && !named)) {
           self = {
-            tested: t.e.length,
+            tested: t.fair.length,
             half,
-            nineInTen: pct(t.e, 0.9),
+            nineInTen: pct(t.fair, 0.9),
             family: reason,
             columns: keys,
             samePlace: half <= recorded,

@@ -267,18 +267,18 @@ const clue = (names: readonly string[], l: Language) =>
     .join(', ');
 // A clean result over a column that finds every other row deserves a warning.
 const pointer = (r: CheckResult, l: Language) =>
-  r.selfTest?.samePlace
+  r.selfTest?.samePlace && !r.selfTest.columns.includes('row-order')
     ? l === 'es'
-      ? ` En este archivo, ${clue(r.selfTest.columns, l)} lleva directamente a otras filas. Comprueba que las filas elegidas no tengan ningún valor ahí.`
-      : ` In this file, ${clue(r.selfTest.columns, l)} leads straight to other rows. Check that the selected rows hold no value there.`
+      ? ` En este archivo, ${clue(r.selfTest.columns, l)} lleva directamente a otras filas. Revisa qué valor tienen ahí las filas elegidas.`
+      : ` In this file, ${clue(r.selfTest.columns, l)} leads straight to other rows. Look at what the selected rows hold there.`
     : '';
 /** What happened when the tool played the thief on the rows that were never hidden. */
 export function selfTestText(r: CheckResult, l: Language) {
   const x = r.selfTest;
   if (!x)
     return l === 'es'
-      ? 'Hay muy pocas filas abiertas para medir hasta dónde llegan estas pistas.'
-      : 'Too few open rows to measure how far these clues reach.';
+      ? 'Ninguna pista de las filas elegidas se pudo probar con suficientes filas abiertas.'
+      : 'No clue in the selected rows could be tried on enough open rows.';
   const same = x.nineInTen <= (r.openUncertainty ?? 1),
     by = clue(x.columns, l);
   if (l === 'es')
