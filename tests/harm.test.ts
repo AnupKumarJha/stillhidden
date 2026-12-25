@@ -417,3 +417,35 @@ it('omits all listed photos when withholding a row and refuses empty JPEG shells
   const broken = api.openSurvey([{ name: 'shell.jpg', bytes: new Uint8Array([255, 216, 255, 217]) }]);
   expect(api.checkSurvey(broken, { sensitive: 'all' }).outcome).toBe('inconclusive');
 });
+
+it('redacts longitude-first free text and adjacent cells, including decimal commas', () => {
+  for (const [header, text] of [
+    ['remarks', '"-118.64401,-12.45551"'],
+    ['remarks', '"longitud=-118.64401 latitud=-12.45551"'],
+    ['remarks', '"-118,64401; -12,45551"'],
+    ['thing,thing2', '-118.64401,-12.45551'],
+  ]) {
+    const s = api.openSurvey([
+      fileOf('survey.csv', `id,species,lat,lon,accuracy,${header}\na,hidden,-12.4,-118.7,15500,${text}`),
+    ]);
+    const o = { sensitive: ['hidden'], salt: 'example' };
+    expect(api.checkSurvey(s, o).outcome).toBe('leaks-found');
+    const out = api.applyPlan(s, 'links', o);
+    expect(new TextDecoder().decode(required(out.files[0]).bytes)).not.toMatch(/64401|45551/);
+  }
+});
+
+it('cannot assess a camera deployment with no position and no attached image', () => {
+  const s = api.openSurvey([
+    fileOf(
+      'datapackage.json',
+      JSON.stringify({
+        resources: ['observations', 'deployments', 'media'].map((name) => ({ name, path: `${name}.csv` })),
+      }),
+    ),
+    fileOf('observations.csv', 'observationID,deploymentID,mediaID,species\nx,a,b,hidden'),
+    fileOf('deployments.csv', 'deploymentID,latitude,longitude,coordinateUncertainty\na,,,'),
+    fileOf('media.csv', 'mediaID,deploymentID,filePath\nb,a,b.jpg'),
+  ]);
+  expect(api.checkSurvey(s, { sensitive: 'all' }).outcome).toBe('inconclusive');
+});

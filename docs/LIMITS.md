@@ -15,4 +15,4 @@ A result covers the supplied files, species selection and grid. Publishing is a 
 
 ## Reading the outcome
 
-A finding takes precedence over missing evidence. With no finding, unreadable JPEGs, invalid positions, an older file with no matching selected records or a plain table with no usable selected positions and no readable photographs can give an inconclusive result. Review omitted checks even when other tests ran. A file can have review items without a measured leak. If a repair omitted the selected records there are no remaining selected rows to recheck. A prior disclosure can still remain.
+A finding takes precedence over missing evidence. With no finding, unreadable JPEGs, invalid positions, an older file with no matching selected records or a survey with no usable selected positions, readable photographs or linked Darwin Core extension text can give an inconclusive result. Review omitted checks even when other tests ran. A file can have review items without a measured leak. If a repair omitted the selected records there are no remaining selected rows to recheck. A prior disclosure can still remain.

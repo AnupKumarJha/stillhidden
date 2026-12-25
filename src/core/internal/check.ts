@@ -27,7 +27,7 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
       ? links(f, hidden, open, Math.min(1, Math.max(level, side)), evidence)
       : null;
   o.onProgress?.('photos', 0, f.pictures.size);
-  const { missing, matched } = inspect(
+  const { missing, matched, linkedText } = inspect(
     f,
     hidden,
     open,
@@ -90,7 +90,7 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
   const inconclusive =
     unreadable ||
     survey.problems.some((p) => p.code === 'position') ||
-    (hidden.length > 0 && absent === hidden.length && noPhoto && f.tables.length === 1) ||
+    (hidden.length > 0 && absent === hidden.length && noPhoto && !linkedText) ||
     (!!o.older && !matched && !removed);
 
   if (o.original) {

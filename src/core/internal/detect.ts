@@ -162,8 +162,8 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
         /^field\d+$/.test(key) &&
         /^field\d+$/.test(nextKey) &&
         [text, next].every((v) => /^[+-]?\d{1,3}[.,]\d{3,}$/.test(digits(v.trim()))) &&
-        Math.abs(axis(text)) <= 90 &&
-        Math.abs(axis(next)) <= 180 &&
+        Math.min(Math.abs(axis(text)), Math.abs(axis(next))) <= 90 &&
+        Math.max(Math.abs(axis(text)), Math.abs(axis(next))) <= 180 &&
         !secondaryAxis(f.main, i) &&
         !secondaryAxis(f.main, i + 1)
       )
@@ -251,17 +251,22 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
     )
       out.push({ row: null, d: 1, keys: ['metadata'], reason: 'written', fix: 'redact', severity: 'leak' });
   }
+  let linkedText = false;
   for (const t of f.tables.slice(1)) {
     const ids = new Map(hidden.map((r) => [val(r, cam ? 'deploymentID' : 'occurrenceID'), r]));
     for (const cells of t.rows) {
       const row = ids.get(get(t, cells, cam ? 'deploymentID' : 'coreid'));
       if (!row) continue;
+      // A Darwin Core extension can be the entire subject of a text check.
+      // A deployment ID or a link to a missing image gives us no such evidence.
+      if (t.meta && cells.some((v, i) => t.keys[i] !== 'coreid' && v.trim())) linkedText = true;
       for (const text of cells)
         if (scan(text).length)
           out.push({ row, d: 1, keys: ['extension'], reason: 'written', fix: 'redact', severity: 'leak' });
     }
   }
   return {
+    linkedText,
     missing: [...all].filter((n) => !f.pictures.has(n)).length,
     matched: hidden.some((r) => old.has(r)),
   };

@@ -105,25 +105,24 @@ export function scan(t: string) {
       Math.min(hw(m[2] ?? '', m[3] ?? '', m[4] ?? ''), hw(m[6] ?? '', m[7] ?? '', m[8] ?? '')),
       m[0],
     );
-  // plain decimal pair: both need three or more decimals
+  // Free text and GIS exports may put longitude first. This recognises a
+  // pair for redaction only. Never swap a survey's designated axes.
+  function decimalPair(match: RegExpExecArray, kind: string) {
+    const a = match[1] ?? '',
+      b = match[2] ?? '';
+    const reverse = Math.abs(num(a)) > 90;
+    put(kind, num(reverse ? b : a), num(reverse ? a : b), 0.5 / 10 ** Math.min(dec(a), dec(b)), match[0]);
+  }
   for (m of t.matchAll(
-    /(?<![\d.,/-])([+-]?\d{1,2}[.]\d{3,})\s*(?:°\s*)?[,;\s/|]\s*(?:lon(?:g(?:itude)?)?\s*[=:]?\s*)?([+-]?\d{1,3}[.]\d{3,})(?![\d.])/gi,
+    /(?<![\d.,/-])([+-]?\d{1,3}[.]\d{3,})\s*(?:°\s*)?[,;\s/|]\s*(?:lon(?:g(?:itude)?)?\s*[=:]?\s*)?([+-]?\d{1,3}[.]\d{3,})(?![\d.])/gi,
   ))
-    put(
-      'decimal',
-      +(m[1] ?? ''),
-      +(m[2] ?? ''),
-      0.5 / 10 ** Math.min(dec(m[1] ?? ''), dec(m[2] ?? '')),
-      m[0],
-    );
-  for (m of t.matchAll(/(?<![\d.,])([+-]?\d{1,2},\d{3,})\s*[;\s/|]\s*([+-]?\d{1,3},\d{3,})(?![\d,])/g))
-    put(
-      'decimal comma',
-      num(m[1] ?? ''),
-      num(m[2] ?? ''),
-      0.5 / 10 ** Math.min(dec(m[1] ?? ''), dec(m[2] ?? '')),
-      m[0],
-    );
+    decimalPair(m, 'decimal');
+  for (m of t.matchAll(/(?<![\d.,])([+-]?\d{1,3},\d{3,})\s*[;\s/|]\s*([+-]?\d{1,3},\d{3,})(?![\d,])/g))
+    decimalPair(m, 'decimal comma');
+  for (m of t.matchAll(
+    /lon(?:g(?:itud(?:e)?)?)?[ :=]+([+-]?\d{1,3}[.,]\d{2,})[° ,;]+lat(?:itud(?:e)?)?[ :=]+([+-]?\d{1,2}[.,]\d{2,})/gi,
+  ))
+    put('label', num(m[2] ?? ''), num(m[1] ?? ''), 0.5 / 10 ** dec(m[1] ?? ''), m[0]);
   for (m of t.matchAll(
     /lat(?:itud(?:e)?)?[ :=]+([+-]?\d{1,2}[.,]\d{2,})[° ,;]+lon(?:g(?:itud(?:e)?)?)?[ :=]+([+-]?\d{1,3}[.,]\d{2,})/gi,
   ))
