@@ -374,3 +374,46 @@ it('an uncertainty tag on any one open row cannot identify which record helped',
   }
   expect(results.size).toBe(1);
 });
+
+it('detects and removes GeoJSON and separate axes without depending on longitude range', () => {
+  for (const lon of [-118.64401, -68.64401, 170]) {
+    const input = [
+      fileOf(
+        'datapackage.json',
+        JSON.stringify({
+          resources: ['observations', 'deployments', 'media'].map((name) => ({ name, path: `${name}.csv` })),
+          spatial: { type: 'Point', coordinates: [lon, -12.45551] },
+          other: { longitude: lon, latitude: -12.45551 },
+        }),
+      ),
+      fileOf('observations.csv', 'observationID,deploymentID,mediaID,species\nx,a,b,hidden\ny,a,b,open'),
+      fileOf(
+        'deployments.csv',
+        'deploymentID,latitude,longitude,coordinateUncertainty\na,-12.4,-118.7,15500',
+      ),
+      fileOf('media.csv', 'mediaID,deploymentID,filePath\nb,a,b.jpg'),
+    ];
+    const survey = api.openSurvey(input),
+      o = { sensitive: ['hidden'], salt: 'test' };
+    expect(api.checkSurvey(survey, o).findings.some((x) => x.reason === 'written')).toBe(true);
+    const cleaned = api.applyPlan(survey, 'leave-out', o);
+    const json = new TextDecoder().decode(
+      required(cleaned.files.find((f) => f.name === 'datapackage.json')).bytes,
+    );
+    expect(JSON.parse(json)).toMatchObject({ other: {} });
+    expect(json).not.toMatch(/45551|64401|spatial|longitude|latitude/);
+  }
+});
+
+it('omits all listed photos when withholding a row and refuses empty JPEG shells', async () => {
+  const { readFileSync } = await import('node:fs');
+  const frame = readFileSync('data/photos/no-metadata.jpg');
+  const survey = api.openSurvey([
+    fileOf('s.csv', 'id,species,photo\na,hidden,one.jpg | two.jpg;three.jpg\nb,open,four.jpg'),
+    ...['one', 'two', 'three', 'four'].map((n) => ({ name: `${n}.jpg`, bytes: frame })),
+  ]);
+  const out = api.applyPlan(survey, 'leave-out', { sensitive: ['hidden'], salt: 'test' });
+  expect(out.files.map((f) => f.name)).toEqual(['s.csv', 'four.jpg']);
+  const broken = api.openSurvey([{ name: 'shell.jpg', bytes: new Uint8Array([255, 216, 255, 217]) }]);
+  expect(api.checkSurvey(broken, { sensitive: 'all' }).outcome).toBe('inconclusive');
+});

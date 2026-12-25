@@ -82,7 +82,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
         id = value(f, r, 'occurrenceID') || `row-${r.line}`;
       if (held.has(r) && drop) {
         removed.add(id);
-        omitted.add(base(value(f, r, 'associatedMedia')));
+        for (const name of value(f, r, 'associatedMedia').split(/[|;]/)) omitted.add(base(name.trim()));
         record('omit', id);
         continue;
       }

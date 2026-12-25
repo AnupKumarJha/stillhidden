@@ -151,3 +151,24 @@ export function axis(raw: string) {
     ? sgn(pre[1] ?? '') * val(pre[2] ?? '', pre[3] ?? '', pre[4] ?? '')
     : NaN;
 }
+
+// GeoJSON puts longitude first. A text pattern for latitude first will miss
+// much of the world, and splitting coordinates over keys defeats a pair scan.
+export const geographicKey = (key: string) =>
+  /^(spatial|bbox|geometry|coordinates|(?:decimal|gps)?(?:latitude|longitude)|lat|lon|lng)$/i.test(key);
+export function hasGeography(text: string) {
+  try {
+    const stack: unknown[] = [JSON.parse(text)];
+    while (stack.length) {
+      const v = stack.pop();
+      if (!v || typeof v !== 'object') continue;
+      for (const [key, value] of Object.entries(v)) {
+        if (geographicKey(key)) return true;
+        if (typeof value === 'object') stack.push(value);
+      }
+    }
+  } catch {
+    // Non-JSON attachments are still checked for written coordinates.
+  }
+  return false;
+}

@@ -79,6 +79,7 @@ export function jpeg(b: Uint8Array): Photo {
   try {
     let i = 0,
       ended = false,
+      hasImage = false,
       first = true;
     while (i < b.length) {
       if (b[i] !== 255 || b[i + 1] !== 216) {
@@ -116,6 +117,7 @@ export function jpeg(b: Uint8Array): Photo {
           if (hit && !out.point) out.point = [hit.lat, hit.lon];
         }
         if (tag === 218) {
+          if (first) hasImage = true;
           while (
             i < b.length &&
             (b[i] !== 255 || b[i + 1] === 0 || (required(b[i + 1]) >= 208 && required(b[i + 1]) <= 215))
@@ -128,7 +130,7 @@ export function jpeg(b: Uint8Array): Photo {
       }
       if (!ended) throw Error();
     }
-    if (!ended) throw Error();
+    if (!ended || !hasImage) throw Error();
     if (out.orientation && out.orientation <= 8)
       parts.splice(
         1,

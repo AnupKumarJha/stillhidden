@@ -1,5 +1,5 @@
 import { InputProblem, type Level } from '../types.ts';
-import { axis, digits, scan } from './coordinates.ts';
+import { axis, digits, geographicKey, scan } from './coordinates.ts';
 import { toSquare } from './geo.ts';
 import { base } from './read/archive.ts';
 import { get, type Row, type State } from './read/survey.ts';
@@ -101,7 +101,7 @@ function redactJsonValue(v: unknown): unknown {
   if (v && typeof v === 'object') {
     const out: Record<string, unknown> = {};
     for (const [k, val] of Object.entries(v)) {
-      if ((k === 'spatial' || k === 'bbox') && scan(JSON.stringify(val)).length) continue;
+      if (geographicKey(k)) continue;
       out[k] = redactJsonValue(val);
     }
     return out;

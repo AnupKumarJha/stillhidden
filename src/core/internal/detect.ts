@@ -1,4 +1,4 @@
-import { axis, digits, scan } from './coordinates.ts';
+import { axis, digits, hasGeography, scan } from './coordinates.ts';
 import { diagonal, type Point, typical } from './geo.ts';
 import type { Evidence } from './links.ts';
 import { offset } from './locality.ts';
@@ -245,7 +245,10 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
       continue;
     const extra = !f.tables.some((t) => t.name === file.name);
     const content = extra && /\.(txt|json|xml)$/i.test(file.name) ? new TextDecoder().decode(file.bytes) : '';
-    if (file.name.split('/').some((part) => scan(part).length) || (content && scan(content).length))
+    if (
+      file.name.split('/').some((part) => scan(part).length) ||
+      (content && (scan(content).length || (/\.json$/i.test(file.name) && hasGeography(content))))
+    )
       out.push({ row: null, d: 1, keys: ['metadata'], reason: 'written', fix: 'redact', severity: 'leak' });
   }
   for (const t of f.tables.slice(1)) {
