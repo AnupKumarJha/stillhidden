@@ -15,7 +15,7 @@ import { base, metadata, unpack, validate } from './archive.ts';
 import { order, type Stamp, stamp } from './date.ts';
 import { jpeg } from './jpeg.ts';
 import { aliases, decode, type ReadOptions, readTable, type Table } from './table.ts';
-import { absent, doubtful, metres } from './values.ts';
+import { absent, type Comma, doubtful, metres } from './values.ts';
 export interface Row {
   line: number;
   cells: string[];
@@ -54,9 +54,14 @@ export function width(s: string) {
   const places = parts.at(-1)?.split(/[.,]/)[1]?.length ?? 0;
   return 10 ** -places / 60 ** Math.max(0, parts.length - 1);
 }
+const spread = 'coordinateUncertaintyInMeters';
 /** "Incertidumbre (km)" states its unit in the heading. */
-export const kilometres = (t: Table) =>
-  /\bkm\b/i.test(t.headers[t.keys.indexOf('coordinateUncertaintyInMeters')] ?? '');
+export const kilometres = (t: Table) => /\bkm\b/i.test(t.headers[t.keys.indexOf(spread)] ?? '');
+/** What a comma or point before three digits means here. Nobody is unsure of a place by thousands of kilometres. */
+export const reading = (t: Table, comma?: Comma) => (kilometres(t) ? 'decimal' : comma);
+/** The stated uncertainty in metres. */
+export const stated = (t: Table, r: string[], comma?: Comma) =>
+  metres(get(t, r, spread), reading(t, comma), kilometres(t) ? 1000 : 1);
 export function openSurvey(input: readonly InputFile[], opts: ReadOptions = {}): Survey {
   if (!input.length) throw new InputProblem('empty');
   const zipped = input.length === 1 && /\.zip$/i.test(required(input[0]).name);
@@ -152,14 +157,12 @@ export function openSurvey(input: readonly InputFile[], opts: ReadOptions = {}):
   // Say each thing once, with every row it applies to.
   const noted = new Map<Problem['code'], number[]>();
   const place = pkg ? required(tables[1]) : main,
-    spread = 'coordinateUncertaintyInMeters',
-    spreadName = label(place.headers[place.keys.indexOf(spread)] ?? spread),
-    unit = kilometres(place) ? 1000 : 1;
+    spreadName = label(place.headers[place.keys.indexOf(spread)] ?? spread);
   const unsure = doubtful(
     place.rows.map((r) => get(place, r, spread)),
     place.rows.slice(0, 200).map((r) => get(place, r, 'decimalLatitude')),
   );
-  if (unsure.length && !opts.comma)
+  if (unsure.length && !reading(place, opts.comma))
     throw new InputProblem(
       'comma',
       unsure.map((i) => i + 2),
@@ -189,9 +192,9 @@ export function openSurvey(input: readonly InputFile[], opts: ReadOptions = {}):
       warn('position');
       if (Math.abs(lat) > 90 && Math.abs(lat) <= 180 && Math.abs(lon) <= 90) swaps++;
     }
-    const stated = metres(get(pos, record, spread), opts.comma, unit),
-      u = stated ?? 0;
-    if (stated === null) warn('uncertainty-unread');
+    const given = stated(pos, record, opts.comma),
+      u = given ?? 0;
+    if (given === null) warn('uncertainty-unread');
     const mark = v('dataGeneralizations'),
       marked = Boolean(mark || v('informationWithheld')),
       // Use a common scale. A latitude-specific distance can disclose latitude.

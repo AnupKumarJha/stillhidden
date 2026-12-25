@@ -118,7 +118,9 @@ export function holdsPosition(table: Table, i: number, text: string) {
 }
 /** A second file may lack a column the user chose in the first. */
 export type ReadOptions = OpenOptions & { lenient?: boolean };
-export function decode(bytes: Uint8Array, problems: Problem[], enc?: string) {
+export type Text = { text: string; encoding: string; bom: boolean; guessed: boolean };
+/** Any file as text, with what is needed to write it back in the same bytes. */
+export function readText(bytes: Uint8Array, enc?: string): Text {
   const label =
     bytes[0] === 255 && bytes[1] === 254
       ? 'utf-16le'
@@ -129,15 +131,23 @@ export function decode(bytes: Uint8Array, problems: Problem[], enc?: string) {
     try {
       const decoder = new TextDecoder(encoding, { fatal: true }),
         text = decoder.decode(bytes);
-      if (text.includes('\0')) throw new InputProblem('format');
-      if (encoding === 'windows-1252' && !enc)
-        problems.push({ file: 'input', stops: false, code: 'encoding-guessed' });
-      return { text, encoding: decoder.encoding };
-    } catch (e) {
-      if (e instanceof InputProblem) throw e;
+      return {
+        text,
+        encoding: decoder.encoding,
+        bom: decoder.encoding === 'utf-8' && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf,
+        guessed: encoding === 'windows-1252' && !enc,
+      };
+    } catch {
+      // Not this encoding. Try the next.
     }
   }
   throw new InputProblem('format');
+}
+export function decode(bytes: Uint8Array, problems: Problem[], enc?: string) {
+  const file = readText(bytes, enc);
+  if (file.text.includes('\0')) throw new InputProblem('format');
+  if (file.guessed) problems.push({ file: 'input', stops: false, code: 'encoding-guessed' });
+  return file;
 }
 export function parse(t: string, sep: string, limit = 200002, quote = '"') {
   const rows: string[][] = [];
@@ -184,11 +194,13 @@ export type Table = {
   keys: string[];
   rows: string[][];
   encoding: string;
+  /** The file began with the UTF-8 mark. Excel needs it to show accents. */
+  bom?: boolean;
   meta?: Meta;
   skip: string[][];
 };
 export function readTable(file: InputFile, problems: Problem[], opts: ReadOptions = {}, meta?: Meta): Table {
-  const { text, encoding } = decode(file.bytes, problems, meta?.enc);
+  const { text, encoding, bom } = decode(file.bytes, problems, meta?.enc);
   const t = text.replace(/^(?:[ \t]*\r?\n|\r)+/, '').replace(/^sep=.[\r\n]+/i, '');
   const score = (s: string) => {
     let a: string[][];
@@ -274,7 +286,7 @@ export function readTable(file: InputFile, problems: Problem[], opts: ReadOption
     warn('second-header', [2]);
     rows.shift();
   }
-  return { name: file.name, sep, headers, keys, rows, encoding, meta, skip };
+  return { name: file.name, sep, headers, keys, rows, encoding, bom, meta, skip };
 }
 export function csv(rows: string[][], sep = ',', q = '"', line = '\r\n') {
   return (
@@ -298,24 +310,30 @@ export function serialize(t: Table): InputFile {
   const rows = meta
     ? [...t.skip, ...t.rows.map((r) => r.slice(0, r.length - Object.keys(meta.defaults).length))]
     : [t.headers, ...t.rows];
-  const text = csv(rows, t.sep, t.meta?.quote, t.meta?.line);
-  if (t.encoding.startsWith('utf-16')) {
-    const le = t.encoding.endsWith('le'),
+  return writeText(t.name, csv(rows, t.sep, t.meta?.quote, t.meta?.line), t);
+}
+export function writeText(
+  name: string,
+  text: string,
+  as: Pick<Text, 'encoding'> & { bom?: boolean },
+): InputFile {
+  if (as.encoding.startsWith('utf-16')) {
+    const le = as.encoding.endsWith('le'),
       bytes = new Uint8Array(text.length * 2 + 2),
       view = new DataView(bytes.buffer);
     view.setUint16(0, 65279, le);
     for (let i = 0; i < text.length; i++) view.setUint16(i * 2 + 2, text.charCodeAt(i), le);
-    return { name: t.name, bytes };
+    return { name, bytes };
   }
-  if (t.encoding === 'windows-1252') {
-    const map = new TextDecoder(t.encoding).decode(Uint8Array.from({ length: 256 }, (_, i) => i));
+  if (as.encoding === 'windows-1252') {
+    const map = new TextDecoder(as.encoding).decode(Uint8Array.from({ length: 256 }, (_, i) => i));
     return {
-      name: t.name,
+      name,
       bytes: Uint8Array.from(text, (c) => {
         const i = map.indexOf(c);
         return i < 0 ? 63 : i;
       }),
     };
   }
-  return fileOf(t.name, text);
+  return fileOf(name, as.bom ? `\ufeff${text}` : text);
 }

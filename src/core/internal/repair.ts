@@ -18,7 +18,9 @@ import {
   grid,
   redact,
   reduce,
+  roundHeights,
   set,
+  setPlace,
   setUncertainty,
   withoutNames,
   writeCopy,
@@ -64,7 +66,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
     passes++;
     o.onProgress?.('repair', passes, 10);
     const { f, evidence, hidden } = current,
-      tables = f.tables.map(clone),
+      tables = f.tables.map((table) => clone(table, f.opts.comma)),
       t = tables[0] ?? clone(f.main);
     const held = new Set(hidden),
       squares = new Set(
@@ -124,8 +126,10 @@ function perform(s: Survey, name: PlanName, o: Options) {
       const update = (k: string, v: string) => set(t, cells, k, v);
       const who = get(t, cells, 'occurrenceID') || id;
       if (prior && older) {
-        for (const k of ['decimalLatitude', 'decimalLongitude', 'coordinateUncertaintyInMeters'])
-          update(k, value(older, prior, k));
+        // The older file may use another decimal mark or another unit.
+        setPlace(t, cells, value(older, prior, 'decimalLatitude'), value(older, prior, 'decimalLongitude'));
+        if (prior.u) setUncertainty(t, cells, prior.u);
+        else update('coordinateUncertaintyInMeters', value(older, prior, 'coordinateUncertaintyInMeters'));
         record('cut', who);
       } else if (
         !cam &&
@@ -134,8 +138,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
           (passes === 1 && r.side < level && name === 'links-wider'))
       ) {
         const sq = toSquare(...r.p, level);
-        update('decimalLatitude', sq.latitude);
-        update('decimalLongitude', sq.longitude);
+        setPlace(t, cells, sq.latitude, sq.longitude);
         setUncertainty(t, cells, sq.uncertainty + Math.ceil(r.u));
         record('grid', who);
       }
@@ -144,8 +147,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
           const origPt = passes === 1 ? originalPoints?.get(r) : undefined;
           if (origPt) {
             const sq = toSquare(...origPt, level);
-            update('decimalLatitude', sq.latitude);
-            update('decimalLongitude', sq.longitude);
+            setPlace(t, cells, sq.latitude, sq.longitude);
             setUncertainty(t, cells, sq.uncertainty);
             record('grid', who);
           } else {
@@ -153,9 +155,10 @@ function perform(s: Survey, name: PlanName, o: Options) {
               group = `${k}|${value(f, r, k)}`,
               source = first.get(group);
             if (!source) first.set(group, r);
-            else
-              for (const field of ['decimalLatitude', 'decimalLongitude', 'coordinateUncertaintyInMeters'])
-                update(field, value(f, source, field));
+            else {
+              setPlace(t, cells, value(f, source, 'decimalLatitude'), value(f, source, 'decimalLongitude'));
+              update('coordinateUncertaintyInMeters', value(f, source, 'coordinateUncertaintyInMeters'));
+            }
             record('cut', who);
           }
         }
@@ -174,7 +177,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
                 : e.fix === 'name'
                   ? withoutNames(v, e.names ?? [])
                   : e.fix === 'round'
-                    ? v.replace(/-?\d+(?:\.\d+)?/, (n) => String(Math.round(+n / 500) * 500))
+                    ? roundHeights(t, k, v)
                     : /Elevation|Number/.test(k) || (cam && k === 'eventID')
                       ? ''
                       : '[withheld]';

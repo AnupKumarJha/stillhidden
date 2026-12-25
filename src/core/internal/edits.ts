@@ -2,13 +2,44 @@ import { InputProblem, type Level } from '../types.ts';
 import { axis, digits, geographicKey, scan } from './coordinates.ts';
 import { toSquare } from './geo.ts';
 import { base } from './read/archive.ts';
-import { get, kilometres, type Row, type State } from './read/survey.ts';
-import { fileOf, serialize, type Table } from './read/table.ts';
-import { metres } from './read/values.ts';
+import { get, kilometres, type Row, reading, type State, stated } from './read/survey.ts';
+import { readText, serialize, type Table, writeText } from './read/table.ts';
+import type { Comma } from './read/values.ts';
 
 const revealingPath = (name: string) => name.split('/').some((part) => scan(part).length);
-export const clone = (t: Table) => ({
+type Mark = '.' | ',';
+const latitude = 'decimalLatitude',
+  longitude = 'decimalLongitude',
+  spread = 'coordinateUncertaintyInMeters',
+  heights = ['minimumElevationInMeters', 'maximumElevationInMeters', 'verbatimElevation'];
+/** The decimal mark in one cell. "1.500" is no evidence: it may be fifteen hundred. */
+function markOf(k: string, cell: string, comma?: Comma): Mark | undefined {
+  const m = /\d+([.,])\d+(?![\d.,])/.exec(digits(cell));
+  if (!m) return;
+  const grouped = !/^decimal/.test(k) && comma !== 'decimal' && /^[1-9]\d{0,2}[.,]\d{3}$/.test(m[0]);
+  return grouped ? undefined : (m[1] as Mark);
+}
+/** The mark most cells of each column use. A column of whole numbers follows the coordinates beside it. */
+function remember(t: Table, comma?: Comma) {
+  const usual = new Map<string, Mark>();
+  for (const k of [latitude, longitude, spread, ...heights]) {
+    const i = t.keys.indexOf(k);
+    let commas = 0;
+    if (i >= 0)
+      for (const r of t.rows) {
+        const mark = markOf(k, r[i] ?? '', comma);
+        if (mark) commas += mark === ',' ? 1 : -1;
+      }
+    if (commas) usual.set(k, commas > 0 ? ',' : '.');
+  }
+  const file = usual.get(latitude) ?? usual.get(longitude) ?? usual.get(spread) ?? '.';
+  return (k: string, cell: string) => markOf(k, cell, comma) ?? usual.get(k) ?? file;
+}
+/** A table being repaired. It remembers how numbers were written before the first edit. */
+export type Draft = Table & { mark: (k: string, cell: string) => Mark };
+export const clone = (t: Table, comma?: Comma): Draft => ({
   ...t,
+  mark: remember(t, reading(t, comma)),
   headers: [...t.headers],
   keys: [...t.keys],
   rows: t.rows.map((r) => r.slice()),
@@ -28,18 +59,32 @@ export const set = (t: Table, r: string[], k: string, v: string) => {
   }
   r[i] = v;
 };
+/** Write a number with the decimal mark that stood in the cell, or else the one its column uses. */
+const setNumber = (t: Draft, r: string[], k: string, v: string) =>
+  set(t, r, k, /^[+-]?\d+[.,]\d+$/.test(v) ? v.replace(/[.,]/, t.mark(k, get(t, r, k))) : v);
+export function setPlace(t: Draft, r: string[], lat: string, lon: string) {
+  setNumber(t, r, latitude, lat);
+  setNumber(t, r, longitude, lon);
+}
 /** Write metres in the unit the column uses, over whatever stood there. */
-export const setUncertainty = (t: Table, r: string[], m: number) =>
-  set(t, r, 'coordinateUncertaintyInMeters', String(kilometres(t) ? Math.ceil(m) / 1000 : m));
-export function grid(t: Table, r: string[], level: Level, comma?: 'thousands' | 'decimal') {
+export const setUncertainty = (t: Draft, r: string[], m: number) =>
+  setNumber(t, r, spread, String(kilometres(t) ? Math.ceil(m) / 1000 : m));
+/** Heights to the nearest 500 m, however the thousands and decimals were written. */
+export const roundHeights = (t: Draft, k: string, v: string) =>
+  v.replace(/-?\d+(?:[.,]\d+)*/g, (n) => {
+    const group = t.mark(k, '') === ',' ? '.' : ',';
+    const grouped = new RegExp(`^-?\\d{1,3}(?:\\${group}\\d{3})+(?!\\d)`).test(n);
+    const height = Number((grouped ? n.replaceAll(group, '') : n).replace(',', '.'));
+    return Number.isFinite(height) ? String(Math.round(height / 500) * 500) : '';
+  });
+export function grid(t: Draft, r: string[], level: Level, comma?: Comma) {
   const a = axis(get(t, r, 'decimalLatitude')),
     b = axis(get(t, r, 'decimalLongitude'));
   if (!Number.isFinite(a + b) || !(a || b)) return false;
   const sq = toSquare(a, b, level);
-  const u = metres(get(t, r, 'coordinateUncertaintyInMeters'), comma, kilometres(t) ? 1000 : 1) ?? 0;
+  const u = stated(t, r, comma) ?? 0;
   if (u >= sq.uncertainty && a === Number(sq.latitude) && b === Number(sq.longitude)) return false;
-  set(t, r, 'decimalLatitude', sq.latitude);
-  set(t, r, 'decimalLongitude', sq.longitude);
+  setPlace(t, r, sq.latitude, sq.longitude);
   setUncertainty(t, r, sq.uncertainty + Math.ceil(u));
   return true;
 }
@@ -62,14 +107,8 @@ export function redact(s: string) {
   }
   return scan(out).length ? '[position withheld]' : out;
 }
-export function camera(
-  tables: Table[],
-  hidden: Row[],
-  drop: boolean,
-  level: Level,
-  comma?: 'thousands' | 'decimal',
-) {
-  const [t, d, m] = tables as [Table, Table, Table];
+export function camera(tables: Draft[], hidden: Row[], drop: boolean, level: Level, comma?: Comma) {
+  const [t, d, m] = tables as [Draft, Draft, Draft];
   const dep = new Set(hidden.map((r) => get(t, r.cells, 'deploymentID')));
   if (drop) {
     const ids = new Set(t.rows.map((r) => get(t, r, 'mediaID')).filter(Boolean)),
@@ -168,17 +207,20 @@ export function writeCopy(
         name: revealingPath(file.name) ? `image-${files.length}.jpg` : file.name,
         bytes: pic.clean,
       });
-    } else if (/\.(xml|json|txt)$/i.test(n))
+    } else if (/\.(xml|json|txt)$/i.test(n)) {
+      const source = readText(file.bytes);
       files.push(
-        fileOf(
+        writeText(
           revealingPath(file.name)
             ? scan(n).length
               ? `metadata-${files.length}.${n.split('.').at(-1)}`
               : n
             : file.name,
-          redactTextFile(n, new TextDecoder().decode(file.bytes)),
+          redactTextFile(n, source.text),
+          source,
         ),
       );
+    }
   }
   return { files, cleaned };
 }

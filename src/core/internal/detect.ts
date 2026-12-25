@@ -6,7 +6,7 @@ import { group, precision, thin } from './neighbourhood.ts';
 import { base } from './read/archive.ts';
 import type { Row, State } from './read/survey.ts';
 import { get, usable, width } from './read/survey.ts';
-import { holdsPosition } from './read/table.ts';
+import { holdsPosition, readText } from './read/table.ts';
 import { required } from './required.ts';
 export const coords = ['decimalLatitude', 'decimalLongitude'];
 export function value(f: State, r: Row, k: string) {
@@ -206,7 +206,7 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
     const elev = val(r, 'minimumElevationInMeters');
     if (
       (elev && elev === val(r, 'maximumElevationInMeters')) ||
-      /^[^\d]*\d+(?:\.\d+)?[^\d]*$/.test(val(r, 'verbatimElevation'))
+      /^[^\d]*\d+(?:[.,]\d+)?[^\d]*$/.test(val(r, 'verbatimElevation'))
     )
       add(
         6,
@@ -269,7 +269,7 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
     if (f.pictures.has(base(file.name)) && !scan(file.name.split('/').slice(0, -1).join(' ')).length)
       continue;
     const extra = !f.tables.some((t) => t.name === file.name);
-    const content = extra && /\.(txt|json|xml)$/i.test(file.name) ? new TextDecoder().decode(file.bytes) : '';
+    const content = extra && /\.(txt|json|xml)$/i.test(file.name) ? readText(file.bytes).text : '';
     if (
       file.name.split('/').some((part) => scan(part).length) ||
       (content && (scan(content).length || (/\.json$/i.test(file.name) && hasGeography(content))))

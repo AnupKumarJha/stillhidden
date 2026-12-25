@@ -40,6 +40,17 @@ try {
     '--plan',
     'links',
   );
+  // The file a Spanish-language Excel writes: its UTF-8 mark, semicolons, decimal commas and accents.
+  const spanish = join(tmp, 'muestreo.csv'),
+    lines = ['\ufeffCatálogo;Especie;Estación;Latitud;Longitud;Incertidumbre'];
+  for (let i = 0; i < 12; i++) lines.push(`MHN-${i};abierta;CT${i};5,24${i + 10};-73,88${i + 10};15`);
+  lines.push('MHN-20;oculta;CT3;5,2;-73,9;7845');
+  writeFileSync(spanish, lines.join('\r\n'));
+  cli(0, 'fix', spanish, '--sensitive', 'oculta', '--plan', 'links-neighbours', '--out', join(tmp, 'es'));
+  const saved = readFileSync(join(tmp, 'es', 'muestreo.csv'), 'utf8');
+  assert.ok(saved.startsWith('\ufeffCatálogo;Especie;Estación;'), 'byte-order mark and accents');
+  assert.match(saved, /abierta;CT\d+;5,2;-73,9;7845/);
+  assert.doesNotMatch(saved, /\d\.\d/);
   const absent = join(tmp, 'absent.csv');
   writeFileSync(absent, 'id,species\na,hidden');
   assert.match(cli(2, 'check', absent, '--all'), /Cannot tell/);
