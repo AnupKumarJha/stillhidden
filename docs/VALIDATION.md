@@ -1,6 +1,6 @@
 # What we measured
 
-Run `npm ci && npm run verify`. The [register](../src/proof/checks.ts) fixes inputs, sources and tolerances. The browser, tests and CLI share these comparisons. The [source inventory](../data/SOURCES.md) covers files and licences. After building, `npm run proof -- --json` writes all results to `docs/proof-results.json`. There are 116 comparisons, 112 matches, four differences and no unexpected failures. These are heterogeneous checks, not a percentage accuracy score.
+Run `npm ci && npm run verify`. The [register](../src/proof/checks.ts) fixes inputs, sources and tolerances. The browser, tests and CLI share these comparisons. The [source inventory](../data/SOURCES.md) covers files and licences. After building, `npm run proof -- --json` writes all results to `docs/proof-results.json`. There are 118 comparisons, 114 matches, four differences and no unexpected failures. These are heterogeneous checks, not a percentage accuracy score.
 
 ## Published disagreements
 
@@ -65,6 +65,8 @@ On unlinked controls the surroundings check still flagged 252 of 874, including 
 The benchmark above has enough open rows to measure every link. Many real files do not, and an earlier version of this tool said nothing about them. It passed a hidden orchid that shared its event with one open bird, and a remote station with two open rows. The `day` checks now cover that gap with invented files. Seven columns that name a site or an event, each with one, two or three open companions, in a file of single visits and in one with repeated visits, make 42 surveys. All 42 are reported under the right column, and none keeps a link after **Cut the links**. A link seen in too few rows to measure is reported as a narrowing, without a distance.
 
 The same demonstration survey is rewritten with twelve spellings of its dates, among them Excel's AM/PM, `a. m.`, two-digit years, dots, `0412`, `4h12` and day fractions. All twelve give the finding that ISO dates give. When a date cannot be read, the result is inconclusive and says so. Ten pairs of headings for a second position, side by side and with a column between them, are found and removed in all 20 files.
+
+An earlier version compared an older copy on five named columns. It gave an all-clear when the copy already published still tied an orchid to its plot under a heading such as Parcela, or when the rows were left out. `day-09` repairs an invented survey of 84 rows with each of the four plans, under 17 headings, against three older copies: the unrepaired file itself, its hidden rows alone, and the same file with other identifiers. All 204 repairs report nine rows as already public. `day-10` uses a copy that was repaired before it was published and raises no alarm under any of the 17 headings. [More cases](../tests/earlier.test.ts) cover plan summaries, withheld cells, notes and copies that cannot be matched.
 
 `blur-12` compares the uncertainty written for a square with 200 distances from its centre to its corners by GeographicLib. No corner lies outside. An earlier version measured the half-diagonal at the middle of the square and could understate it, by 98 m in 66 km in the worst case found.
 

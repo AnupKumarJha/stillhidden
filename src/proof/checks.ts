@@ -5,8 +5,11 @@ import {
   columns,
   corners,
   dates,
+  every,
   headings,
   phrases,
+  plots,
+  republished,
   roundedOnce,
   shared,
   spellings,
@@ -14,6 +17,7 @@ import {
   text,
   uncertainties,
   undated,
+  withheld,
 } from './everyday.ts';
 import { common } from './frozen.ts';
 import type { Group } from './harness.ts';
@@ -985,6 +989,26 @@ add(
   0,
   'Exact comparison',
   uncertainties,
+);
+add(
+  'day-09',
+  'A repair names every row that the copy published earlier still gives away, whatever the plot column is called',
+  'REPO',
+  'Invented surveys, src/proof/everyday.ts, 17 headings, 4 repairs, 3 kinds of older copy',
+  plots.length * every.length * 3,
+  0,
+  'Exact comparison',
+  () => republished({}) + republished({ open: false }) + republished({ ids: 'OLD' }),
+);
+add(
+  'day-10',
+  'A copy that was repaired before it was published raises no false alarm',
+  'REPO',
+  'Invented surveys, src/proof/everyday.ts, 17 headings',
+  plots.length,
+  0,
+  'Exact comparison',
+  withheld,
 );
 groups.push({ id: 'own', title: 'The tool against itself', about: 'The tool against itself', checks: [] });
 add(

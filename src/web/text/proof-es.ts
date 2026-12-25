@@ -121,6 +121,8 @@ export const claims: Record<string, string[]> = {
     'Coordenadas tal como se escriben en una nota',
     'Lugares distintos redondeados una vez a la misma cuadrícula, confundidos con difuminados repetidos',
     'Incertidumbre escrita como NA, 30 m, 15.5 km, ±20 y 1.234.567, en metros',
+    'Cada corrección nombra las filas que la copia ya publicada sigue revelando, se llame como se llame la columna de la parcela',
+    'Una copia corregida antes de publicarse no causa una falsa alarma',
   ],
   own: [
     'Falsas alarmas de vínculos',

@@ -35,7 +35,7 @@ The checks exit 1 before repair and 0 after repair. Choose a new output director
 | 0    | No leak detected, or selected records omitted. Read the report. |
 | 1    | A leak or narrowing clue was found.                             |
 | 2    | Invalid input or insufficient evidence. No conclusion.          |
-| 3    | Output written, but findings or an earlier disclosure remain.   |
+| 3    | Output written, but a leak remains, here or in an older copy.   |
 
 **Library.** In another project run `npm install github:AnupKumarJha/stillhidden`. With a local survey in the current directory, this ES module prints the count of affected rows.
 
@@ -63,15 +63,15 @@ Run `npm run verify` after installation. The table below comes from `npm run pro
 | Sixteen planted fields         |     16 |    16 |      0 |    0 |
 | Formats and vocabulary         |      9 |     9 |      0 |    0 |
 | Common species, places removed |      8 |     8 |      0 |    0 |
-| Small surveys, everyday files  |      8 |     8 |      0 |    0 |
+| Small surveys, everyday files  |     10 |    10 |      0 |    0 |
 | The tool against itself        |      7 |     7 |      0 |    0 |
-| Total                          |    116 |   112 |      4 |    0 |
+| Total                          |    118 |   114 |      4 |    0 |
 
 The London projection example differs in easting and band. A simple uniform-cell model underestimates two species' published mean distances. The [validation report](docs/VALIDATION.md) lists the exact disagreements, data selection, calibration and failures. Run `npm run bench` for the longer planted survey comparison. None of these counts is a probability of protecting a species.
 
 ## Limits and misuse
 
-You decide what is sensitive locally. Extinction risk alone does not answer that question. These checks miss clues in pictures, terrain, place names and knowledge outside the file. A distance can be an estimate or a stated uncertainty. The checker can flag a clue without measuring it, and says why no distance is given. Dates it could not read make the result inconclusive. Review missing checks and have someone who knows the place review the file. Earlier copies may need to be withdrawn.
+You decide what is sensitive locally. Extinction risk alone does not answer that question. These checks miss clues in pictures, terrain, place names and knowledge outside the file. A distance can be an estimate or a stated uncertainty. The checker can flag a clue without measuring it, and says why no distance is given. Dates it could not read make the result inconclusive. Review missing checks and have someone who knows the place review the file. Give the checker the copy you already published with `--older FILE`. It tests that copy too and names the rows it still gives away after a repair. No edit takes those back, so ask the portal to withdraw the copy.
 
 Reports identify fields and row numbers. They exclude inferred positions and helper identities. A repaired survey can still contain open records and needs a separate disclosure review. Clearing the page releases its working copies and download links. Originals and files you saved remain on disk. Private-original distance feedback is disabled in the public interface because even group medians act as a ranging oracle under repeated probing. Do not post real records in issues. See [limits](docs/LIMITS.md), [misuse and private reporting](docs/MISUSE.md) and [security](SECURITY.md).
 
