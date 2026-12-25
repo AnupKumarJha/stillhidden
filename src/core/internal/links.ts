@@ -15,7 +15,6 @@ export type Evidence = {
   nine?: number;
   count?: number;
   basis?: Finding['basis'];
-  public?: boolean;
   names?: string[]; // the words to take out of a longer text
 };
 const fallback = [

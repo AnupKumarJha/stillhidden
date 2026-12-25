@@ -40,6 +40,7 @@ export const es: typeof en = {
   go: 'Buscar fugas',
   'how-close': 'Qué tan cerca, no dónde.',
   already: 'Ya es público. Editar este archivo no lo deshace. Pide al portal que retire la copia anterior.',
+  withdraw: 'Ninguna de estas correcciones lo cambia. Pide al portal que la retire.',
   repairs: 'Mostrar las correcciones',
   p1: 'Cortar los vínculos',
   p2: 'Cortar los vínculos y ampliar el difuminado',

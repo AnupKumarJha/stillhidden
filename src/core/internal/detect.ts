@@ -12,22 +12,6 @@ export const coords = ['decimalLatitude', 'decimalLongitude'];
 export function value(f: State, r: Row, k: string) {
   return usable(get(f.main, r.cells, k));
 }
-export function match(f: State, other: State) {
-  const match = new Map<Row, Row>();
-  for (const keys of [['occurrenceID'], ['catalogNumber'], ['scientificName', 'eventDate', 'recordNumber']]) {
-    const key = (s: State) => (r: Row) => {
-      const parts = keys.map((k) => value(s, r, k));
-      return parts.every(Boolean) ? JSON.stringify(parts) : '';
-    };
-    const by = group(other.rows, key(other));
-    for (const [id, list] of group(f.rows, key(f))) {
-      const rows = by.get(id);
-      if (list.length === 1 && rows?.length === 1 && !match.has(required(list[0])))
-        match.set(required(list[0]), required(rows[0]));
-    }
-  }
-  return match;
-}
 const steps = [1, 0.5, 0.25, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001];
 /** Points rounded once to a shared grid say nothing about each other. Only a second, different blur does. */
 function rounded(pts: Point[], blur: number) {
@@ -63,7 +47,7 @@ function repeated(all: Row[], blur: number, known: boolean, same: boolean) {
     )
   );
 }
-export function inspect(f: State, hidden: Row[], open: Row[], level: number, out: Evidence[], older?: State) {
+export function inspect(f: State, hidden: Row[], open: Row[], level: number, out: Evidence[]) {
   for (const table of f.tables) {
     for (const [index, h] of table.headers.entries())
       if (scan(h).length)
@@ -76,7 +60,6 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
           severity: 'leak',
         });
   }
-  const old = older ? match(f, older) : new Map<Row, Row>();
   const val = (r: Row, k: string) => value(f, r, k);
   const pics = new Map<string, Row[]>(),
     all = new Set<string>();
@@ -116,52 +99,6 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
       if (!r.u)
         for (const k of coords)
           if (width(val(r, k)) < level / 10 && u >= g / 4) add(4, 'precision', [k], 'grid', u, r.p);
-    }
-    const before = old.get(r);
-    if (older && before) {
-      if (before.p && (!r.p || (before.u || before.precision) < (r.u || r.precision) * 0.9)) {
-        out.push({
-          row: r,
-          d: 7,
-          reason: 'older',
-          keys: coords,
-          fix: 'withdraw',
-          severity: 'leak',
-          public: true,
-          p: before.p,
-          w: before.u || before.precision,
-        });
-      } else if (r.p && before.p && (r.p[0] !== before.p[0] || r.p[1] !== before.p[1])) {
-        out.push({
-          row: r,
-          d: 7,
-          reason: 'overlap',
-          keys: coords,
-          fix: 'reuse',
-          severity: 'leak',
-        });
-      }
-      const exposed = older.main.keys.filter(
-        (k) =>
-          /^(eventID|locationID|recordedBy|recordNumber|locality)$/.test(k) &&
-          value(older, before, k) &&
-          !val(r, k),
-      );
-      if (
-        before.date.iso.length > r.date.iso.length ||
-        (before.date.precision === 'instant' && r.date.precision !== 'instant')
-      )
-        exposed.push('eventDate');
-      if (exposed.length)
-        out.push({
-          row: r,
-          d: 7,
-          reason: 'older',
-          keys: exposed,
-          fix: 'withdraw',
-          severity: 'leak',
-          public: true,
-        });
     }
     const names = [val(r, 'associatedMedia')];
     if (cam)
@@ -293,6 +230,5 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
   return {
     linkedText,
     missing: [...all].filter((n) => !f.pictures.has(n)).length,
-    matched: hidden.some((r) => old.has(r)),
   };
 }

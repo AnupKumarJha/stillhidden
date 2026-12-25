@@ -177,7 +177,7 @@ const missing: Record<NotCheckedCode, Pair> = {
   'no-open': ['no other row shows a place', 'ninguna otra fila muestra un lugar'],
   'no-older': ['no previous file', 'sin copia anterior'],
   'no-table': ['no selected rows to test', 'sin filas seleccionadas para revisar'],
-  'no-match': ['no matching rows in the older copy', 'sin filas coincidentes en la copia anterior'],
+  'no-match': ['rows with no match in the older copy', 'filas sin pareja en la copia anterior'],
   'no-position': ['rows without usable positions', 'filas sin ubicaciones válidas'],
 };
 const repairs: Record<RepairCode, Pair> = {
@@ -237,6 +237,17 @@ export function formatDistance(m: number, l: Language) {
         : String(Number(m.toPrecision(2)));
   return (l === 'es' ? n.replace('.', ',') : n) + (m >= 1000 ? ' km' : ' m');
 }
+/** What an older copy still tells everybody. Null when it was not found to tell anything. */
+export function olderText(rows: number | null, l: Language) {
+  if (rows === null) return '';
+  if (!rows)
+    return l === 'es'
+      ? 'La copia ya publicada revela un lugar en sus archivos o encabezados.'
+      : 'The older published copy gives away a place in its files or headings.';
+  if (l === 'es')
+    return `La copia ya publicada sigue revelando ${rows} ${rows === 1 ? 'fila elegida' : 'filas elegidas'}.`;
+  return `The older published copy still gives away ${rows} selected ${rows === 1 ? 'row' : 'rows'}.`;
+}
 export function outcome(r: CheckResult, l: Language) {
   const n = r.detectors.filter((x) => x.ran).length;
   if (r.outcome === 'withheld')
@@ -247,17 +258,24 @@ export function outcome(r: CheckResult, l: Language) {
     return l === 'es'
       ? 'No hay datos suficientes para concluir. Revisa las columnas, las fotos y los avisos.'
       : 'Cannot tell from these files. Review the columns, photos and warnings.';
-  if (r.outcome === 'leaks-found' && !r.rowsWithLeaks)
-    return l === 'es'
-      ? 'Se encontraron fugas en archivos o encabezados.'
-      : 'Leaks found in files or headings.';
-  return r.outcome === 'leaks-found'
-    ? l === 'es'
-      ? `Fugas en ${r.rowsWithLeaks} de ${r.sensitiveRows} filas o en archivos asociados.`
-      : `Leaks in ${r.rowsWithLeaks} of ${r.sensitiveRows} rows or associated files.`
-    : l === 'es'
-      ? `Estas ${n} revisiones no encontraron ninguna fuga más fina que una cuadrícula de ${degrees(r.level, l)}.${pointer(r, l)}`
-      : `These ${n} checks found no leak finer than a ${degrees(r.level, l)} grid.${pointer(r, l)}`;
+  if (r.outcome === 'leaks-found') {
+    const older = olderText(r.alreadyPublicRows, l),
+      own = r.findings.filter((x) => x.severity !== 'look' && !x.alreadyPublic),
+      rows = new Set(own.flatMap((x) => (x.row ? [x.row] : []))).size;
+    if (!own.length)
+      return `${older} ${l === 'es' ? 'Ninguna corrección de este archivo lo cambia.' : 'No repair of this file changes that.'}`;
+    const here = rows
+      ? l === 'es'
+        ? `Fugas en ${rows} de ${r.sensitiveRows} filas o en archivos asociados.`
+        : `Leaks in ${rows} of ${r.sensitiveRows} rows or associated files.`
+      : l === 'es'
+        ? 'Se encontraron fugas en archivos o encabezados.'
+        : 'Leaks found in files or headings.';
+    return [here, older].filter(Boolean).join(' ');
+  }
+  return l === 'es'
+    ? `Estas ${n} revisiones no encontraron ninguna fuga más fina que una cuadrícula de ${degrees(r.level, l)}.${pointer(r, l)}`
+    : `These ${n} checks found no leak finer than a ${degrees(r.level, l)} grid.${pointer(r, l)}`;
 }
 export const degrees = (level: number, l: Language) =>
   `${l === 'es' ? String(level).replace('.', ',') : level}°`;

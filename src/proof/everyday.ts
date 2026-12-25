@@ -1,4 +1,4 @@
-import { applyPlan, checkSurvey, openSurvey, toSquare } from '../core/index.ts';
+import { applyPlan, checkSurvey, openSurvey, toSquare, writeReport } from '../core/index.ts';
 import { scan } from '../core/internal/coordinates.ts';
 import { state } from '../core/internal/read/survey.ts';
 import { csv, fileOf } from '../core/internal/read/table.ts';
@@ -59,6 +59,78 @@ export function sweep(repair: boolean) {
       }
   return hits;
 }
+
+/** Headings for a plot column, known to the tool or not. The people who type them do not ask first. */
+export const plots = [
+  ...[
+    'Parcela',
+    'Cuadrante',
+    'Finca',
+    'Vereda',
+    'Transecto',
+    'Trampa',
+    'Estación',
+    'municipality',
+    'habitat',
+  ],
+  ...['eventID', 'parentEventID', 'locationID', 'deploymentID', 'organismID', 'locality', 'verbatimLocality'],
+  'recordedBy',
+];
+type Release = { ids?: string; open?: boolean };
+/** Eighty-four rows at ten plots, nine of them blurred orchids that share a plot name with open rows. */
+export function plotted(column: string, { ids = 'MHN', open = true }: Release = {}) {
+  const r = rng(777),
+    sites = Array.from({ length: 10 }, () => [-3.4 - r() * 0.3, -76.2 - r() * 0.3] as const),
+    rows: (string | number)[][] = [
+      ['catalogNumber', 'scientificName', column, 'decimalLatitude', 'decimalLongitude', 'Incertidumbre'],
+    ];
+  for (let i = 1; i <= 84; i++) {
+    const hidden = i % 9 === 0,
+      at = Math.floor(r() * 10),
+      [lat, lon] = required(sites[at]).map((x) => x + (r() - 0.5) / 5000) as [number, number];
+    if (hidden || open)
+      rows.push([
+        `${ids}-${i}`,
+        hidden ? 'Orchis ficta' : 'Avis communis',
+        `Año${at + 1}`,
+        lat.toFixed(hidden ? 1 : 5),
+        lon.toFixed(hidden ? 1 : 5),
+        hidden ? 7850 : 12,
+      ]);
+  }
+  return read(rows);
+}
+export const every = ['links', 'links-wider', 'links-neighbours', 'leave-out'] as const;
+/** Repairs that name every orchid as already public through its plot, and never sound like an all-clear. */
+export function republished(release: Release) {
+  let hits = 0;
+  for (const column of plots)
+    for (const plan of every) {
+      const { recheck } = applyPlan(plotted(column), plan, { ...o, older: plotted(column, release) }),
+        told = recheck.findings.filter((f) => f.alreadyPublic && f.columns.includes(column)),
+        partners = release.ids ? 1 : 9;
+      hits += Number(
+        recheck.outcome === 'leaks-found' &&
+          recheck.alreadyPublicRows === 9 &&
+          told.length === partners &&
+          (['en', 'es'] as const).every(
+            (language) =>
+              !/found no leak|no encontraron|None remain|No quedan/.test(
+                writeReport(recheck, { format: 'text', language }),
+              ),
+          ),
+      );
+    }
+  return hits;
+}
+/** The other way round: a copy that was repaired before it was published must not raise an alarm. */
+export const withheld = () =>
+  plots.filter((column) => {
+    const s = plotted(column),
+      older = openSurvey(applyPlan(s, 'links-neighbours', o).files),
+      { recheck } = applyPlan(s, 'links-neighbours', { ...o, older });
+    return recheck.outcome === 'no-leak-found' && recheck.alreadyPublicRows === null;
+  }).length;
 
 const minute = { y: 2026, m: 3, d: 14, h: 4, i: 12 };
 type When = typeof minute;

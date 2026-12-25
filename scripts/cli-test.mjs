@@ -40,6 +40,22 @@ try {
     '--plan',
     'links',
   );
+  // The commonest older copy is the file itself, already released, with a heading nobody told us about.
+  const released = join(tmp, 'released.csv'),
+    plots = ['id,species,Parcela,lat,lon,accuracy'];
+  for (let i = 0; i < 40; i++)
+    plots.push(`r${i},open,P${i % 10},${(5 + (i % 10) / 3).toFixed(4)}${i},-73.88${i + 10},12`);
+  plots.push('h,hidden,P3,6,-73.9,7850');
+  writeFileSync(released, plots.join('\n'));
+  for (const plan of ['links', 'links-wider', 'links-neighbours', 'leave-out']) {
+    const out = join(tmp, `released-${plan}`),
+      report = cli(
+        ...[3, 'fix', released, '--sensitive', 'hidden', '--older', released, '--plan', plan, '--out', out],
+      );
+    assert.match(report, /The older published copy still gives away 1 selected row\./);
+    assert.match(report, /Parcela.* · Already public/);
+    assert.doesNotMatch(report, /found no leak|None remain/);
+  }
   // The file a Spanish-language Excel writes: its UTF-8 mark, semicolons, decimal commas and accents.
   const spanish = join(tmp, 'muestreo.csv'),
     lines = ['\ufeffCatálogo;Especie;Estación;Latitud;Longitud;Incertidumbre'];

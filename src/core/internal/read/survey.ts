@@ -267,7 +267,7 @@ export function openSurvey(input: readonly InputFile[], opts: ReadOptions = {}):
   });
   return survey;
 }
-export function selection(f: State, o: CheckOptions) {
+export function chosen(f: State, o: CheckOptions) {
   const names = o.sensitive === 'all' ? null : o.sensitive.map((s) => s.trim().toLowerCase());
   const found = new Set<string>();
   const hidden = f.rows.filter((r) => {
@@ -281,6 +281,10 @@ export function selection(f: State, o: CheckOptions) {
       }
     return ok;
   });
+  return { names, found, hidden };
+}
+export function selection(f: State, o: CheckOptions) {
+  const { names, found, hidden } = chosen(f, o);
   if (names && (!names.length || names.some((n) => !found.has(n)))) throw new InputProblem('selection');
   const side = hidden.reduce((m, r) => (r.side >= 0.001 ? Math.max(m, r.side) : m), 0) || 0.1;
   const level =

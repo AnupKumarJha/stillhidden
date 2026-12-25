@@ -38,6 +38,7 @@ export const en = {
   go: 'Look for leaks',
   'how-close': 'How close, not where.',
   already: 'Already public. Editing this file cannot undo it. Ask the portal to withdraw the older copy.',
+  withdraw: 'No plan here changes that. Ask the portal to withdraw it.',
   repairs: 'Show me the repairs',
   p1: 'Cut the links',
   p2: 'Cut the links and widen the blur',

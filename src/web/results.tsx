@@ -3,6 +3,7 @@ import { required } from '../core/internal/required.ts';
 import {
   distanceNote,
   limitations,
+  olderText,
   outcome,
   reasonText,
   repairText,
@@ -99,6 +100,11 @@ function Plans({ plans, send, camera }: { plans: Plan[]; send: Send; camera: boo
                   <br />
                   {t.out}: {p.rowsLeftOut}
                 </p>
+                {p.alreadyPublicRows !== null && (
+                  <p class="alarm">
+                    {olderText(p.alreadyPublicRows, l)} {t.withdraw}
+                  </p>
+                )}
                 {idle ? (
                   <p class="idlePlan">{camera ? t['no-help-camera'] : t['no-help']}</p>
                 ) : (

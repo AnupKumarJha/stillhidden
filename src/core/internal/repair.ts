@@ -9,9 +9,10 @@ import {
   type PlanOptions,
   type Survey,
 } from '../types.ts';
-import { examine } from './check.ts';
+import { beside, examine } from './check.ts';
 import { scan } from './coordinates.ts';
-import { match, value } from './detect.ts';
+import { value } from './detect.ts';
+import { including, match, together } from './earlier.ts';
 import {
   camera,
   clone,
@@ -35,10 +36,9 @@ import { required } from './required.ts';
 export const hash = (s: string) => bytesToHex(sha256(new TextEncoder().encode(s)));
 const plans: PlanName[] = ['links', 'links-wider', 'links-neighbours', 'leave-out'];
 type Options = PlanOptions & { date?: string; organisation?: string };
-function perform(s: Survey, name: PlanName, o: Options) {
+function perform(s: Survey, name: PlanName, o: Options, start = examine(s, o)) {
   if (!plans.includes(name) || !o.salt) throw new InputProblem('option');
-  const start = examine(s, o),
-    before = start.result,
+  const before = start.own,
     drop = name === 'leave-out',
     cam = s.kind === 'camera-trap-package';
   if (!drop && s.problems.some((p) => p.code === 'position')) throw new InputProblem('position');
@@ -50,7 +50,8 @@ function perform(s: Survey, name: PlanName, o: Options) {
     name === 'links-wider' ? required(levels[Math.max(0, levels.indexOf(before.level) - 1)]) : before.level;
   const log = new Map<Change, Set<string>>(),
     fields: Record<string, number> = Object.create(null),
-    keyPairs = [['old', 'new']];
+    keyPairs = [['old', 'new']],
+    renamed = new Map<string, string>();
   const record = (change: Change, id: string) => {
     const ids = log.get(change) ?? new Set<string>();
     ids.add(id);
@@ -73,10 +74,10 @@ function perform(s: Survey, name: PlanName, o: Options) {
         hidden.filter((r) => r.p).map((r) => JSON.stringify(toSquare(...required(r.p), level))),
       );
     const older = o.older ? state(o.older) : null,
-      previous = older ? match(f, older) : null;
+      previous = older ? match(f, older, renamed) : null;
     const by = new Map<Row, Evidence[]>();
     for (const e of evidence)
-      if (e.row && !e.public && (e.severity !== 'look' || (e.reason === 'height' && o.roundHeights))) {
+      if (e.row && (e.severity !== 'look' || (e.reason === 'height' && o.roundHeights))) {
         const list = by.get(e.row) ?? [];
         list.push(e);
         by.set(e.row, list);
@@ -101,6 +102,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
       if (rekey) {
         const key = hash(o.salt + id).slice(0, 16);
         if (!scan(id).length) keyPairs.push([id, key]);
+        renamed.set(key, renamed.get(id) ?? id);
         set(t, cells, 'occurrenceID', key);
       }
       if (!held.has(r)) {
@@ -234,8 +236,10 @@ function perform(s: Survey, name: PlanName, o: Options) {
       current = {
         ...start,
         hidden: [],
+        open: [],
         evidence: [],
-        result: {
+        exposed: new Map(),
+        own: {
           ...before,
           selfTest: null,
           detectors: before.detectors.map((d) => ({
@@ -255,41 +259,36 @@ function perform(s: Survey, name: PlanName, o: Options) {
       break;
     }
     const after = openSurvey(files, f.opts);
-    current = examine(after, { sensitive: o.sensitive, level, older: o.older }, drop);
+    current = examine(after, { sensitive: o.sensitive, level, older: o.older }, { removed: drop, renamed });
     if (drop) break;
     if (
       !current.evidence.some(
-        (e) => e.severity !== 'look' && !e.public && !['surroundings', 'unblurred'].includes(e.reason),
+        (e) => e.severity !== 'look' && !['surroundings', 'unblurred'].includes(e.reason),
       )
     )
       break;
     if (cam) break;
     if (passes === 10) throw new InputProblem('repair');
   }
+  // An older copy whose rows or dates we could not read may still tell others
+  // something, also about rows left out.
+  const unmatched = drop && !!o.older && !start.partner.size,
+    doubt = current.own.outcome !== 'leaks-found' && (unmatched || start.unreadBefore > 0);
+  const own = {
+    ...current.own,
+    outcome: doubt ? ('inconclusive' as const) : current.own.outcome,
+    notChecked: [
+      ...current.own.notChecked,
+      ...(unmatched ? [{ code: 'no-match' as const }] : []),
+      ...(start.unreadBefore ? [{ code: 'dates' as const, count: start.unreadBefore }] : []),
+    ],
+  };
   // A row can disappear or get a replacement ID during repair. Neither
   // change can retract an earlier disclosure.
-  const prior = before.findings.filter(
-    (x) => x.alreadyPublic && !current.result.findings.some((y) => y.alreadyPublic && x.id === y.id),
-  );
-  const recheck = prior.length
-    ? {
-        ...current.result,
-        outcome: 'leaks-found' as const,
-        sensitiveRows: before.sensitiveRows,
-        rowsWithLeaks: new Set(
-          [...current.result.findings, ...prior]
-            .filter((x) => x.row && x.severity !== 'look')
-            .map((x) => x.row),
-        ).size,
-        closest: prior.reduce<number | null>(
-          (m, x) => (x.within === null ? m : Math.min(m ?? Infinity, x.within)),
-          current.result.closest,
-        ),
-        detectors: current.result.detectors.map((d) => (d.number === 7 ? (before.detectors[6] ?? d) : d)),
-        notChecked: current.result.notChecked.filter((x) => x.code !== 'no-match'),
-        findings: [...current.result.findings, ...prior],
-      }
-    : current.result;
+  const partner = new Map([...start.partner, ...current.partner]),
+    lasting = together(start.exposed, current.exposed),
+    joined = beside(current.f, current.open, partner, o, before.level),
+    recheck = including(own, together(lasting, joined), before.sensitiveRows);
   const dates = { instant: 0, day: 0, month: 0, year: 0, withheld: 0 };
   for (const r of current.hidden) dates[r.date.precision]++;
   const plan: Plan = {
@@ -297,9 +296,10 @@ function perform(s: Survey, name: PlanName, o: Options) {
     recommended: false,
     reachesLevel: recheck.outcome === 'withheld' || recheck.outcome === 'no-leak-found',
     leaksBefore: before.rowsWithLeaks,
-    leaksAfter: recheck.rowsWithLeaks,
+    leaksAfter: own.rowsWithLeaks,
+    alreadyPublicRows: recheck.alreadyPublicRows,
     closestBefore: before.closest,
-    closestAfter: recheck.closest,
+    closestAfter: own.closest,
     squareBefore: med(start.hidden.map((r) => r.side * 111320)) || null,
     squareAfter: med(current.hidden.map((r) => r.side * 111320)) || null,
     dates,
@@ -315,12 +315,15 @@ function perform(s: Survey, name: PlanName, o: Options) {
     privateKey: keyPairs.length > 1 ? fileOf('PRIVATE-identifiers.csv', csv(keyPairs)) : null,
     recheck,
   };
-  return { plan, output };
+  // No repair of this file reaches the older copy, so it has no say in which one we suggest.
+  return { plan, output, clean: ['withheld', 'no-leak-found'].includes(current.own.outcome) };
 }
 export function planRepairs(s: Survey, o: PlanOptions): Plan[] {
+  const start = examine(s, o);
   const all = plans.flatMap((name) => {
     try {
-      return [perform(s, name, o).plan];
+      const { plan, clean } = perform(s, name, o, start);
+      return [{ plan, clean }];
     } catch (error) {
       if (
         name !== 'leave-out' &&
@@ -334,8 +337,8 @@ export function planRepairs(s: Survey, o: PlanOptions): Plan[] {
   const recommended =
     s.kind === 'camera-trap-package'
       ? 'leave-out'
-      : (all.find((p) => p.name !== 'links-neighbours' && p.reachesLevel)?.name ?? 'leave-out');
-  return all.map((p) => ({ ...p, recommended: p.name === recommended }));
+      : (all.find((p) => p.plan.name !== 'links-neighbours' && p.clean)?.plan.name ?? 'leave-out');
+  return all.map(({ plan }) => ({ ...plan, recommended: plan.name === recommended }));
 }
 export function applyPlan(s: Survey, name: PlanName, o: Options): Cleaned {
   return perform(s, name, o).output;

@@ -111,6 +111,8 @@ export interface CheckResult {
   readonly openRows: number;
   readonly openUncertainty: number | null; // median stated by all open rows, a property of the file
   readonly rowsWithLeaks: number;
+  /** Selected rows an older copy still gives away. 0 if only its files or headings do, null if nothing was found. */
+  readonly alreadyPublicRows: number | null;
   readonly closest: number | null; // smallest within of any leak or narrows
   readonly findings: readonly Finding[];
   readonly detectors: readonly {
@@ -127,13 +129,14 @@ export type PlanName = 'links' | 'links-wider' | 'links-neighbours' | 'leave-out
 export interface Plan {
   readonly name: PlanName;
   readonly recommended: boolean;
-  readonly reachesLevel: boolean;
+  readonly reachesLevel: boolean; // false while an older copy still gives a row away
   readonly closestBefore: number | null;
   readonly closestAfter: number | null; // surroundings and strict links included
   readonly squareBefore: number | null; // median equivalent square side in metres
   readonly squareAfter: number | null;
-  readonly leaksBefore: number; // selected rows
+  readonly leaksBefore: number; // selected rows given away by this file
   readonly leaksAfter: number;
+  readonly alreadyPublicRows: number | null; // as in CheckResult. No plan can lower it
   readonly dates: { instant: number; day: number; month: number; year: number; withheld: number };
   readonly fieldsWithheld: Readonly<Record<string, number>>;
   readonly otherRowsChanged: number;

@@ -28,7 +28,7 @@ stillhidden proof
 --all | --sensitive NAME (repeatable) | --sensitive-file LIST.txt
 --original FILE --older FILE --photos DIR --dates dmy|mdy --comma thousands|decimal --column role=name
 --report NEW_FILE --lang en|es --format text|json|csv --round-heights
-One local dataset. Exit 0 no leak found or selected records omitted, 1 leaks, 2 input error or inconclusive, 3 unresolved after repair.
+One local dataset. Exit 0 no leak found or selected records omitted, 1 leaks, 2 input error or inconclusive, 3 written, but a leak or an older copy that gives rows away remains.
 Keep PRIVATE- files off the public portal.`;
 function local(path: string) {
   if (!path || /^(?:\w+:|\/\/)/.test(path)) throw new InputProblem('one');
@@ -83,7 +83,7 @@ async function main() {
     console.log(
       language === 'es'
         ? help.split('One local dataset.')[0] +
-            'Un conjunto de datos local. Salida 0 sin fugas detectadas o registros omitidos, 1 fugas, 2 error o resultado no concluyente, 3 problemas pendientes tras la corrección.\nNo publiques archivos PRIVATE-. Traducción automática pendiente de revisión.'
+            'Un conjunto de datos local. Salida 0 sin fugas detectadas o registros omitidos, 1 fugas, 2 error o resultado no concluyente, 3 copia escrita, pero queda una fuga o una copia anterior que revela filas.\nNo publiques archivos PRIVATE-. Traducción automática pendiente de revisión.'
         : help,
     );
     return;
@@ -153,7 +153,7 @@ async function main() {
           ? 'Conserva PRIVATE-identifiers.csv. No lo publiques.'
           : 'Keep PRIVATE-identifiers.csv. Do not publish it.',
       );
-    const prior = result.findings.some((f) => f.alreadyPublic);
+    const prior = output.recheck.findings.some((f) => f.alreadyPublic);
     if (prior)
       console.error(
         language === 'es'
@@ -161,7 +161,7 @@ async function main() {
           : 'Ask the portal to withdraw the older copy.',
       );
     result = output.recheck;
-    process.exitCode = prior || result.outcome === 'leaks-found' || result.outcome === 'inconclusive' ? 3 : 0;
+    process.exitCode = result.outcome === 'leaks-found' || result.outcome === 'inconclusive' ? 3 : 0;
   }
   const report = writeReport(result, { language, format });
   if (v.report) writeFileSync(local(v.report), report, { flag: 'wx', mode: 0o600 });
