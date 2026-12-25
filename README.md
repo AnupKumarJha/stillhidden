@@ -12,7 +12,7 @@ Version 0.1.0 · 25 December 2026 · [Source code](https://github.com/AnupKumarJ
 
 **Browser.** Press Time on the invented camera trap, then Station and Photo. Press Fix it. The ring shows the distance to the invented animal. Open a local CSV, TSV, Darwin Core Archive, Camtrap DP package or JPEG, select sensitive species and run the checks. Review the different costs of the repairs before saving a copy. The browser can work offline once it has cached the site.
 
-**Terminal.** Use Node 24 LTS or Node 22.12+ in the 22.x line. For a first look, run the CLI from GitHub.
+**Terminal.** Use Node 24 LTS or newer, or Node 22.12+ in the 22.x line. For a first look, run the CLI from GitHub.
 
 ```sh
 npx github:AnupKumarJha/stillhidden --help
@@ -77,7 +77,7 @@ Reports identify fields and row numbers. They exclude inferred positions and hel
 
 ## How it works
 
-The checker temporarily hides open records and measures how well other rows predict them. It also looks for positions in text, multiple versions of a blur, fine coordinates, photo metadata, locality clues and earlier copies. It tests changes on copies and shows the precision lost. [Architecture](docs/ARCHITECTURE.md) describes the public interface and local worker.
+The checker temporarily hides open records and measures how well other rows predict them. It also looks for positions in text, multiple versions of a blur, fine coordinates, photo metadata, locality clues and earlier copies. It tests changes on copies and shows the precision lost. A repair that takes away a date, a station or a number also moves the hidden rows to the end of the table in shuffled order, because a row standing between two dated neighbours is still dated. [Architecture](docs/ARCHITECTURE.md) describes the public interface and local worker.
 
 Check the exact files you intend to release, including earlier versions and photographs. A spreadsheet with edited coordinates can still disclose a site through its other records.
 

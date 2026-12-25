@@ -12,5 +12,6 @@
 - Find a second position under everyday headings such as Este and Norte, in metres without a zone, and in encoded map links.
 - Write repaired coordinates with the decimal mark the file already uses, and keep the UTF-8 mark that Excel needs to show accents.
 - Test a supplied older copy with the same checks, under any column heading, and report what it still gives away on the repair cards, in the recheck and in the report.
+- Take the order of the file away with the date. Hidden rows whose links are cut move to the end of the table in a shuffled order, and running numbers that follow the dates are withheld or replaced.
 - State an uncertainty that covers every corner of the published square.
 - Reproduce 118 comparisons on the [Proof page](https://stillhidden.vercel.app/proof). The [validation report](docs/VALIDATION.md) explains the four differences and the limits of the evidence.

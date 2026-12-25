@@ -125,9 +125,9 @@ export const en = {
   ch3: 'Removed',
   contact: 'Review the file before publishing. Never share the original or the private key file.',
   fix: 'Fix it',
-  press: 'Press Time. Each field is one more clue.',
+  press: 'Press Time. Each field is a clue.',
   moved:
-    'Hidden rows moved to the end of the file and shuffled: {n}. Between dated neighbours, their place would show when they were recorded.',
+    'Hidden rows moved to the end of the file and shuffled: {n}. Between their old neighbours they could still be placed.',
   undo: 'Put it back',
   copy2: ['Copy 2', '2nd blur'],
   start: 'Began at {d}',

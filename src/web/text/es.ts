@@ -127,9 +127,9 @@ export const es: typeof en = {
   ch3: 'Eliminado',
   contact: 'Revisa el archivo antes de publicarlo. No compartas el original ni el archivo de claves privado.',
   fix: 'Corregir',
-  press: 'Pulsa Hora. Cada campo es una pista más.',
+  press: 'Pulsa Hora. Cada campo da pistas.',
   moved:
-    'Filas ocultas llevadas al final del archivo y mezcladas: {n}. Entre vecinas con fecha, su lugar mostraría cuándo se registraron.',
+    'Filas ocultas llevadas al final del archivo y mezcladas: {n}. Entre sus antiguas vecinas aún se podrían ubicar.',
   undo: 'Volver atrás',
   copy2: ['Copia 2', 'Otro punto'],
   start: 'Empezó en {d}',

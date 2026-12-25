@@ -16,7 +16,7 @@ npm run verify   # lint, types, tests, build and Proof
 npm run dev      # optional local preview, stop with Ctrl+C
 ```
 
-Use Node 22.12 or newer in the 22.x line, or Node 24 LTS. There is no server, database or API key.
+Use Node 24 LTS or newer, or Node 22.12+ in the 22.x line. There is no server, database or API key.
 
 ## Rules for changes
 

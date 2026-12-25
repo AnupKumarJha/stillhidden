@@ -1,6 +1,6 @@
 # What we measured
 
-Run `npm ci && npm run verify`. The [register](../src/proof/checks.ts) fixes inputs, sources and tolerances. The browser, tests and CLI share these comparisons. The [source inventory](../data/SOURCES.md) covers files and licences. After building, `npm run proof -- --json` writes all results to `docs/proof-results.json`. There are 118 comparisons, 114 matches, four differences and no unexpected failures. These are heterogeneous checks, not a percentage accuracy score.
+Run `npm ci && npm run verify`. The [register](../src/proof/checks.ts) fixes inputs, sources and tolerances. The browser, tests and CLI share these comparisons. The [source inventory](../data/SOURCES.md) covers files and licences. After building, `npm run proof -- --json` writes all results to `docs/proof-results.json`, a local file that git ignores. There are 118 comparisons, 114 matches, four differences and no unexpected failures. These are heterogeneous checks, not a percentage accuracy score.
 
 ## Published disagreements
 
@@ -72,13 +72,19 @@ An earlier version compared an older copy on five named columns. It gave an all-
 
 The tests also plant a case on each side of the thresholds for a leak, a narrowing, a cluster and the twelve-hour window, and check that each file's own dates decide between day first and month first. [Another set](../tests/notation.test.ts) repairs decimal-comma and decimal-point files with every plan, against a private original and against an older copy, and checks that no coordinate or uncertainty changes its mark and that the byte-order mark survives. The command-line test repeats this on a saved file.
 
+## The order of the rows after a repair
+
+A reviewer built surveys no team could walk, with plots about 20 km apart and minutes between records. There a typical neighbour in the file is far away, so no check blamed the order of the rows. The repair cut the hidden dates to the month and left each row standing between two fully dated ones. We rebuilt the design with 40 seeds, 630 hidden rows and the plan **Cut the links and blur the neighbours**. Of the hidden rows whose date had been shortened, 217 would stand beside an open row inside their published square if left in place, and that row lies within 300 m of the true position for 85. Now every hidden row moves to the end, shuffled with a key that is never published. Two rows still follow an open row, one of them within 300 m by chance.
+
+The same surveys with catalogue numbers in recording order showed that a running number undoes the repair just as well. Numbers that rise or fall with the dates are now taken from the shortened rows, or replaced throughout when they are the record identifier. None of the shortened rows can then be lined up by number. The treatment note lists records by their new identifier, never by an old row number. [The test](../tests/order.test.ts) fixes these counts.
+
 ## Where the evidence is thin
 
 The common species come from contributors who released observations under CC0 and often walk in towns and parks. Trapping grids, herbaria and marine surveys may behave differently. Estimates were tested on common species and inventions, never on a real sensitive species. Written places, JPEG metadata, locality wording and older copies have planted tests but no real-world miss rate. The headings, dates and note formats are invented examples of common habits. Others exist. Spanish and Portuguese directions were tried on invented examples. The Symbiota planting checks field detection, not a measured rate on every kind of collection. No domain expert has reviewed the tool.
 
 ## Local timing
 
-After the build, run `node scripts/performance.mjs`. One laptop run of the regular invented station layout took 0.78 s for 20,000 rows and 6.27 s for 200,000 rows including 8,000 marked rows. These figures include parsing and checking, exclude repairs, and depend on hardware and distribution. Physical phone performance has not been established.
+After the build, run `node scripts/performance.mjs`. Five runs of the regular invented station layout on a MacBook Air (Apple M2, 8 GB, Node 24) that was busy with other work took 0.8 to 1.0 s for 20,000 rows and 6.0 to 8.4 s for 200,000 rows including 8,000 marked rows. These figures include parsing and checking, exclude repairs, and depend on hardware and distribution. Physical phone performance has not been established.
 
 ## Local misuse exercise
 

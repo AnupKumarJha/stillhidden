@@ -26,6 +26,14 @@ describe('after dates are shortened', () => {
       expect(x.published.slice(first).every(orchid)).toBe(true);
     }
   });
+  it('a full date that no check blamed still places a few, as docs/LIMITS.md says', () => {
+    const full = seeds.map((seed) => {
+      const x = repaired(unphysical(seed), 'links-neighbours'),
+        rows = x.published.filter((r) => !orchid(r) || (r[2] ?? '').length > 7);
+      return placed(rows, x.truth, (r) => `${r[2]}${r[3]}`);
+    });
+    expect(sum(full)).toEqual({ tried: 153, close: 17 });
+  });
   it('neither does a running number', () => {
     for (const seed of seeds) {
       const x = repaired(unphysical(seed, true), 'links-neighbours'),

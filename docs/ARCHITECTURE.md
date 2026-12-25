@@ -12,6 +12,6 @@ The [website](https://stillhidden.vercel.app/) runs the same checks as `npx gith
 
 ## Rebuilding
 
-For version 0.1.0 use Node 24 LTS or Node 22.12+ in the 22.x line with npm. Run `npm ci` then `npm run verify`. The build bundles the public API and CLI with esbuild and the pages with Vite. Git dependencies run the prepare script. The public exports map permits the top-level library. This is API design, not isolation from a programmer with source access. ZIP uses fflate and SHA-256 uses the synchronous implementation in @noble/hashes. Fontsource supplies Overpass and Overpass Mono locally.
+For version 0.1.0 use Node 24 LTS or newer, or Node 22.12+ in the 22.x line, with npm. Run `npm ci` then `npm run verify`. The build bundles the public API and CLI with esbuild and the pages with Vite. Git dependencies run the prepare script. The public exports map permits the top-level library. This is API design, not isolation from a programmer with source access. ZIP uses fflate and SHA-256 uses the synchronous implementation in @noble/hashes. Fontsource supplies Overpass and Overpass Mono locally.
 
 `node scripts/make-data.mjs` regenerates the typed asset modules for the browser and CLI. Verification compares them against the data directory. `npm run bench` is independent of the short Proof run.

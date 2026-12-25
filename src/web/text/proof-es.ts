@@ -174,6 +174,7 @@ const sourceWords: [RegExp, string][] = [
   [/demo survey/, 'muestreo de ejemplo'],
   [/^Seeds (\d+) and (\d+)/, 'Semillas $1 y $2'],
   [/ or demo$/, ' o ejemplo'],
+  [/(\d) to (\d)/, '$1 a $2'],
   [/ and /, ' y '],
 ];
 export const sourceEs = (s: string) => sourceWords.reduce((text, [from, to]) => text.replace(from, to), s);
