@@ -2,7 +2,7 @@ import { axis, digits, hasGeography, scan } from './coordinates.ts';
 import { between, diagonal, med, type Point, typical } from './geo.ts';
 import type { Evidence } from './links.ts';
 import { offset } from './locality.ts';
-import { group, thin } from './neighbourhood.ts';
+import { group, precision, thin } from './neighbourhood.ts';
 import { base } from './read/archive.ts';
 import type { Row, State } from './read/survey.ts';
 import { get, usable, width } from './read/survey.ts';
@@ -84,6 +84,7 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
     cam = !!media && !media.meta;
   const mediaEvents = cam ? group(media.rows, (r) => get(media, r, 'eventID')) : null;
   const mediaIDs = cam ? group(media.rows, (r) => get(media, r, 'mediaID')) : null;
+  const recorded = med(open.map(precision));
   for (const r of hidden) {
     const g = typical(r.p?.[0] ?? 20, level);
     const add = (
@@ -109,6 +110,9 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
           undefined,
           'look',
         );
+      // With the grid suggested by the file, a row nobody blurred agrees with
+      // itself. Its neighbours show that it was never made any coarser.
+      if (u >= g / 4 && r.side < 0.005 && precision(r) <= recorded) add(4, 'unblurred', coords, 'grid');
       if (!r.u)
         for (const k of coords)
           if (width(val(r, k)) < level / 10 && u >= g / 4) add(4, 'precision', [k], 'grid', u, r.p);

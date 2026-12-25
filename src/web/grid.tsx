@@ -4,7 +4,7 @@ import { distance, t } from './shared.tsx';
 // Forty-one drawing units to a square. The square changes so that the ring
 // always fits the frame, and no ring is ever drawn at a size the grid denies.
 const cell = 41,
-  widest = 110 / cell;
+  widest = 82 / cell;
 export function square(d: number) {
   const least = Math.max(d, 1) / widest,
     power = 10 ** Math.floor(Math.log10(least));

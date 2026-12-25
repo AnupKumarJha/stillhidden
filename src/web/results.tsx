@@ -142,6 +142,7 @@ function Table({ rows }: { rows: Finding[] }) {
         )}
         {reasonText(f, l)} <strong>({rows.length})</strong>
       </summary>
+      {!measured && f.finerThanBlur && <p>{t.finer}</p>}
       <table>
         <thead>
           <tr>
@@ -176,7 +177,13 @@ function grouped(findings: readonly Finding[]) {
     by.set(key, rows);
   }
   const rank = (rows: Finding[]) => Math.min(...rows.map((x) => weight[x.severity]));
-  return [...by].sort(([, a], [, b]) => rank(a) - rank(b) || b.length - a.length);
+  return [...by].sort(
+    ([, a], [, b]) =>
+      rank(a) - rank(b) ||
+      b.length - a.length ||
+      // At a tie, name the column that can be cut before the crowd it draws.
+      Number(!!b[0]?.columns.length) - Number(!!a[0]?.columns.length),
+  );
 }
 export function Results({
   r,
@@ -196,7 +203,7 @@ export function Results({
       r.closest === null
         ? undefined
         : r.findings.find((x) => x.within === r.closest && x.severity !== 'look'),
-    unmeasured = r.findings.some((x) => x.finerThanBlur && x.within === null);
+    unmeasured = r.closest === null && r.findings.some((x) => x.finerThanBlur);
   const today = new Date().toLocaleDateString(l, { dateStyle: 'long' });
   return (
     <div class="result">
@@ -216,7 +223,7 @@ export function Results({
           <p>{limitations(r, l)}</p>
           <p class="screen">{t.contact}</p>
           {unmeasured && <p>{distanceNote(r, l)}</p>}
-          {first && <p>{reasonText(first, l)}</p>}
+          {first && <p>{[first.columns.join(', '), reasonText(first, l)].filter(Boolean).join(': ')}</p>}
           {r.findings.some((f) => f.alreadyPublic) && <p class="alarm">{t.already}</p>}
         </div>
         {r.closest !== null && <Grid d={r.closest} />}

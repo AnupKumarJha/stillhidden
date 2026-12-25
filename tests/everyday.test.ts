@@ -428,3 +428,17 @@ it('cuts the event from a camera-trap package when it promises to cut the links'
   expect(recheck.findings.filter((f) => f.repair === 'cut' && f.severity !== 'look')).toEqual([]);
   expect(planRepairs(s, options).find((p) => p.recommended)?.name).toBe('leave-out');
 });
+it('says so when a selected row was never blurred at all', () => {
+  const survey = (lat: number, lon: number, u: number) =>
+    checkSurvey(
+      read([
+        ['scientificName', place.lat, place.lon, place.u],
+        ['Orchis ficta', lat, lon, u],
+        ['Avis communis', 7.123, -74.123, 187],
+        ['Avis communis', 8.123, -74.123, 187],
+      ]),
+      { sensitive: o.sensitive },
+    );
+  expect(survey(5.123, -74.543, 187).findings).toMatchObject([{ reason: 'unblurred', severity: 'leak' }]);
+  expect(survey(5.1, -74.5, 8000).outcome).toBe('no-leak-found');
+});

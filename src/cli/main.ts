@@ -168,8 +168,9 @@ async function main() {
   else console.log(report);
 }
 main().catch((e) => {
-  console.error(
-    explainProblem((e instanceof InputProblem ? e : new InputProblem('option')).problem, language),
-  );
+  const { problem } = e instanceof InputProblem ? e : new InputProblem('option');
+  console.error(explainProblem(problem, language));
+  if (problem.code === 'comma') console.error('--comma thousands | --comma decimal');
+  if (problem.code === 'date-order') console.error('--dates dmy | --dates mdy');
   process.exitCode = 2;
 });

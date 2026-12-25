@@ -254,7 +254,11 @@ function perform(s: Survey, name: PlanName, o: Options) {
     const after = openSurvey(files, f.opts);
     current = examine(after, { sensitive: o.sensitive, level, older: o.older }, drop);
     if (drop) break;
-    if (!current.evidence.some((e) => e.severity !== 'look' && !e.public && e.reason !== 'surroundings'))
+    if (
+      !current.evidence.some(
+        (e) => e.severity !== 'look' && !e.public && !['surroundings', 'unblurred'].includes(e.reason),
+      )
+    )
       break;
     if (cam) break;
     if (passes === 10) throw new InputProblem('repair');

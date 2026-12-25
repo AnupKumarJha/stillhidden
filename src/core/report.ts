@@ -27,8 +27,8 @@ const problems: Record<ProblemCode, Pair> = {
     'No se pudo leer la incertidumbre y estas filas cuentan como si no la tuvieran. Escribe los metros como número, por ejemplo 30.',
   ],
   comma: [
-    'Does the mark in a number such as 15,500 separate thousands or decimals? Choose one. On the command line use --comma thousands or --comma decimal.',
-    '¿El signo de un número como 15,500 separa miles o decimales? Elige una opción. En la línea de comandos usa --comma thousands o --comma decimal.',
+    'Does the mark in a number such as 15,500 separate thousands or decimals? Choose one.',
+    '¿El signo de un número como 15,500 separa miles o decimales? Elige una opción.',
   ],
   swapped: [
     'Latitude and longitude seem reversed. Exchange the columns and reopen.',
@@ -123,6 +123,10 @@ const reasons: Record<ReasonCode, Pair> = {
     'The coordinate is finer than the chosen blur.',
     'La coordenada es más precisa que el nivel elegido.',
   ],
+  unblurred: [
+    'This row is as precise as the rows you left open. It does not look blurred.',
+    'Esta fila es tan precisa como las que dejaste abiertas. No parece difuminada.',
+  ],
   uncertainty: [
     'The uncertainty is smaller than half the grid diagonal.',
     'La incertidumbre es menor que media diagonal de la celda.',
@@ -196,7 +200,8 @@ export const explainProblem = (p: Problem, l: Language) =>
     word(problems[p.code], l),
     p.column ? (l === 'es' ? `Columna: ${p.column}.` : `Column: ${p.column}.`) : '',
     p.rows?.length
-      ? (l === 'es' ? 'Filas ' : 'Rows ') +
+      ? (l === 'es' ? 'Fila' : 'Row') +
+        (p.rows.length > 1 ? 's ' : ' ') +
         p.rows.slice(0, 20).join(', ') +
         (p.rows.length > 20
           ? l === 'es'
@@ -345,7 +350,7 @@ export function writeReport(
     scope(r, l),
     outcome(r, l),
     ...(r.sensitiveRows ? [selfTestText(r, l)] : []),
-    ...(r.findings.some((x) => x.finerThanBlur && x.within === null) ? [distanceNote(r, l)] : []),
+    ...(r.closest === null && r.findings.some((x) => x.finerThanBlur) ? [distanceNote(r, l)] : []),
     limitations(r, l),
     unreadForms(l),
     ...r.findings.map((x) =>

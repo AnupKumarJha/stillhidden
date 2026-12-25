@@ -189,6 +189,7 @@ export type ReasonCode =
   | 'period'
   | 'repeat'
   | 'precision'
+  | 'unblurred'
   | 'uncertainty'
   | 'surroundings'
   | 'photo'
