@@ -585,6 +585,9 @@ input[type="search"] {
   padding: 12px;
   border-radius: 6px;
 }
+.public {
+  color: var(--alarm);
+}
 .nest {
   grid-template-columns: 1.5fr 1fr;
   align-items: center;

@@ -33,6 +33,8 @@ function Plans({ plans, send, camera }: { plans: Plan[]; send: Send; camera: boo
     1,
     ...plans.flatMap((p) => [p.squareBefore ?? 0, p.squareAfter ?? 0, p.closestAfter ?? 0]),
   );
+  const known = plans.flatMap((p) => (p.alreadyPublicRows === null ? [] : [p.alreadyPublicRows])),
+    older = known.length ? Math.max(...known) : null;
   return (
     <div class="plansSection">
       <h3 tabIndex={-1}>{t.repairs}</h3>
@@ -40,6 +42,11 @@ function Plans({ plans, send, camera }: { plans: Plan[]; send: Send; camera: boo
         {t.suggest} {t['too-much']}
       </p>
       {plans.some((p) => p.name === 'leave-out' && p.recommended) && <p class="alarm">{t['not-enough']}</p>}
+      {older !== null && (
+        <p class="alarm">
+          {olderText(older, l)} {t.withdraw}
+        </p>
+      )}
       <div class="plans">
         {[...plans]
           .sort((a, b) => Number(b.recommended) - Number(a.recommended))
@@ -71,6 +78,12 @@ function Plans({ plans, send, camera }: { plans: Plan[]; send: Send; camera: boo
                       ? t.omitted
                       : t.count.replace('{n}', String(p.leaksAfter)).replace('{m}', String(p.leaksBefore))}
                   </b>
+                  {!!p.alreadyPublicRows && (
+                    <>
+                      <br />
+                      <b class="public">{t['public-rows'].replace('{n}', String(p.alreadyPublicRows))}</b>
+                    </>
+                  )}
                   {p.closestAfter !== null && (
                     <>
                       <br />
@@ -100,11 +113,6 @@ function Plans({ plans, send, camera }: { plans: Plan[]; send: Send; camera: boo
                   <br />
                   {t.out}: {p.rowsLeftOut}
                 </p>
-                {p.alreadyPublicRows !== null && (
-                  <p class="alarm">
-                    {olderText(p.alreadyPublicRows, l)} {t.withdraw}
-                  </p>
-                )}
                 {idle ? (
                   <p class="idlePlan">{camera ? t['no-help-camera'] : t['no-help']}</p>
                 ) : (
@@ -226,7 +234,9 @@ export function Results({
           <p>{limitations(r, l)}</p>
           <p class="screen">{t.contact}</p>
           {unmeasured && <p>{distanceNote(r, l)}</p>}
-          {first && <p>{[first.columns.join(', '), reasonText(first, l)].filter(Boolean).join(': ')}</p>}
+          {first && !first.alreadyPublic && (
+            <p>{[first.columns.join(', '), reasonText(first, l)].filter(Boolean).join(': ')}</p>
+          )}
           {r.findings.some((f) => f.alreadyPublic) && <p class="alarm">{t.already}</p>}
         </div>
         {r.closest !== null && <Grid d={r.closest} />}
