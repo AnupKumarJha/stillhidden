@@ -56,15 +56,16 @@ Run `npm run verify` after installation. The table below comes from `npm run pro
 | Comparison                     | Checks | Match | Differ | Fail |
 | ------------------------------ | -----: | ----: | -----: | ---: |
 | Measuring on the globe         |     21 |    19 |      2 |    0 |
-| Rules for blurring             |     11 |     9 |      2 |    0 |
+| Rules for blurring             |     12 |    10 |      2 |    0 |
 | Blurring the same place again  |      7 |     7 |      0 |    0 |
 | Places written as text         |     18 |    18 |      0 |    0 |
 | Photographs                    |     10 |    10 |      0 |    0 |
 | Sixteen planted fields         |     16 |    16 |      0 |    0 |
 | Formats and vocabulary         |      9 |     9 |      0 |    0 |
 | Common species, places removed |      8 |     8 |      0 |    0 |
+| Small surveys, everyday files  |      8 |     8 |      0 |    0 |
 | The tool against itself        |      7 |     7 |      0 |    0 |
-| Total                          |    107 |   103 |      4 |    0 |
+| Total                          |    116 |   112 |      4 |    0 |
 
 The London projection example differs in easting and band. A simple uniform-cell model underestimates two species' published mean distances. The [validation report](docs/VALIDATION.md) lists the exact disagreements, data selection, calibration and failures. Run `npm run bench` for the longer planted survey comparison. None of these counts is a probability of protecting a species.
 

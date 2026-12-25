@@ -16,7 +16,7 @@ import {
   writeReport,
 } from '../core/index.ts';
 import { zip } from '../core/internal/read/archive.ts';
-import { selection, state } from '../core/internal/read/survey.ts';
+import { openRelated, selection, state } from '../core/internal/read/survey.ts';
 import { required } from '../core/internal/required.ts';
 export type Request = {
   action: 'open' | 'check' | 'plans' | 'apply' | 'level' | 'report';
@@ -30,6 +30,7 @@ export type Request = {
   photos?: File[];
   plan?: PlanName;
   lang?: Language;
+  date?: string;
 };
 export type Response = {
   progress?: [string, number, number];
@@ -82,7 +83,7 @@ self.onmessage = async ({ data: r }: { data: Request }) => {
         level: r.level,
         roundHeights: r.round,
         onProgress: progress,
-        older: r.older?.length ? openSurvey(await read(r.older)) : undefined,
+        older: r.older?.length ? openRelated(await read(r.older), survey) : undefined,
         original: r.original?.length ? openOriginal(await read(r.original), survey) : undefined,
       };
       result = checkSurvey(survey, options);
@@ -94,7 +95,9 @@ self.onmessage = async ({ data: r }: { data: Request }) => {
       return;
     }
     if (r.action === 'report') {
-      send({ report: new Blob([writeReport(result, { format: 'text', language: required(r.lang) })]) });
+      send({
+        report: new Blob([writeReport(result, { format: 'text', language: required(r.lang), date: r.date })]),
+      });
       return;
     }
     const output = applyPlan(survey, required(r.plan), options);

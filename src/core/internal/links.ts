@@ -45,7 +45,7 @@ export function links(
   published: Row[],
   side: number,
   out: Evidence[],
-): { self: SelfTest | null; untested: number } {
+): { self: SelfTest | null; untested: number; recorded: number } {
   let self: SelfTest | null = null;
   const untested = new Set<Row>();
   const cell = diagonal(0, side);
@@ -53,10 +53,10 @@ export function links(
   // better. Judge by the written digits. A stated uncertainty can only bring a
   // row back in, so editing one cannot reveal which row had helped.
   const open = published.filter((j) => j.precision < 0.9 * cell || (j.u > 0 && j.u < cell / 4));
-  const recorded = med(open.map(precision));
   // Rows of one fixed camera repeat its position exactly. A guess is still no
-  // better than the digits it was written with, taken over the whole file.
-  const resolution = Math.max(1, med(open.map((j) => Math.min(j.u || Infinity, j.precision / 2))));
+  // better than the positions were recorded, taken over the whole file so that
+  // the number can never point at one helper.
+  const recorded = Math.max(1, med(open.map(precision)));
   // Coarse rows still show that people worked in the area, so they count there.
   const { floor, base, baseline, nearby, region } = neighbourhood(hidden, published, side, out);
   const trials = thin(open, 600);
@@ -141,12 +141,10 @@ export function links(
         nine = pct(e, 0.9);
         q = pct(e, 0.75);
       }
-      w = Math.max(w, resolution);
-      nine = Math.max(nine, resolution);
+      w = Math.max(w, recorded);
+      nine = Math.max(nine, recorded);
       const strong =
-        (other || local || (!!t && Math.max(t.w, resolution) <= 0.5 * t.base)) &&
-        w <= 0.5 * fl &&
-        q <= base(r);
+        (other || local || (!!t && Math.max(t.w, recorded) <= 0.5 * t.base)) && w <= 0.5 * fl && q <= base(r);
       const strict = (time || known.test(keys[0] ?? '')) && w < 0.9 * fl;
       const weak = !t?.ok && !other && !(local && js.length >= 3);
       if (!weak && !strong && !strict) continue;
@@ -383,5 +381,5 @@ export function links(
     }
   }
   out.push(...best.values());
-  return { self, untested: untested.size };
+  return { self, untested: untested.size, recorded };
 }

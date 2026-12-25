@@ -50,7 +50,11 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
           : [3, 4].includes(e.d)
             ? 'speciesLocation'
             : null;
-    const localSpread = e.reason === 'surroundings' || (e.reason === 'equal' && (e.count ?? 0) >= 3);
+    // The spread of a selected group stays private. Where it is smaller than
+    // the open rows were recorded, that stated figure stands in for it.
+    const localSpread =
+      e.reason === 'surroundings' ||
+      (e.reason === 'equal' && (e.count ?? 0) >= 3 && (e.w ?? 0) > (linked?.recorded ?? 0));
     const hideRange = localSpread || (e.d === 2 && (e.w ?? 0) < coarsest);
     const columns = e.keys.map(heading);
     return {

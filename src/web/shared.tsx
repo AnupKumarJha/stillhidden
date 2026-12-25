@@ -8,6 +8,8 @@ export const l = lang.startsWith('es') ? 'es' : 'en',
   t = l === 'es' ? es : en;
 document.documentElement.lang = l;
 export const distance = (d: number | null) => (d === null ? '—' : formatDistance(d, l));
+/** Overpass draws the middle dot tight against the next word. Give it room on both sides. */
+export const Dot = () => <span class="dot">·</span>;
 export function Navigation({ proof = false }: { proof?: boolean }) {
   return (
     <nav>
@@ -32,5 +34,13 @@ export function Bolts() {
   );
 }
 export function Footer() {
-  return <footer>{l === 'es' && <p>{t.warning}</p>}Still Hidden · Anup Kumar Jha · Apache-2.0</footer>;
+  return (
+    <footer>
+      {l === 'es' && <p>{t.warning}</p>}Still Hidden
+      <Dot />
+      Anup Kumar Jha
+      <Dot />
+      Apache-2.0
+    </footer>
+  );
 }

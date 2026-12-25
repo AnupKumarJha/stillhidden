@@ -245,6 +245,37 @@ p.s {
     monospace;
   color: var(--soft);
 }
+.sc > span {
+  display: block;
+  text-align: right;
+}
+.dash {
+  display: inline-block;
+  width: 26px;
+  border-top: 2px dashed var(--soft);
+  margin-right: 7px;
+  vertical-align: middle;
+}
+.inset {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  background: var(--deep);
+  border-radius: 3px;
+  padding: 5px 7px 4px;
+  font:
+    400 12px / 1.2 "Overpass Mono",
+    monospace;
+  color: var(--soft);
+}
+.map .inset-ring {
+  width: 84px;
+  height: 84px;
+}
+.inset span {
+  display: block;
+  margin-top: 4px;
+}
 .fix {
   all: unset;
   cursor: pointer;
@@ -326,7 +357,7 @@ body {
   padding: 0 16px;
   margin: auto;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 nav,
 footer,
@@ -480,8 +511,31 @@ input[type="search"] {
 }
 .file {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin: 10px 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 28px;
+  align-items: center;
+  margin: 14px 0;
+}
+.file > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.file small {
+  margin-left: 12px;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+.dot {
+  margin: 0 0.42em;
+}
+.line {
+  display: block;
+}
+.idlePlan {
+  margin-top: auto;
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+  color: var(--ink2);
 }
 .roles,
 .species,
@@ -819,6 +873,25 @@ td {
   .print {
     display: block;
   }
+  .screen,
+  .forms {
+    display: none;
+  }
+  .print h1 {
+    margin: 12px 0 4px;
+    font-size: 26px;
+  }
+  .byhand {
+    border-bottom: 1px solid #000;
+    padding: 14px 0 4px;
+  }
+  h2,
+  summary {
+    break-after: avoid;
+  }
+  th {
+    overflow-wrap: normal;
+  }
   details::details-content {
     content-visibility: visible;
   }
@@ -861,9 +934,19 @@ td {
     line-height: 1.13;
   }
   .map .sc {
-    font-size: 10px;
-    bottom: 1px;
-    right: 1px;
+    font-size: 11px;
+    bottom: 2px;
+    right: 2px;
+  }
+  .map .inset {
+    font-size: 11px;
+    left: 4px;
+    bottom: 2px;
+    padding: 3px 5px 2px;
+  }
+  .map .inset-ring {
+    width: 58px;
+    height: 58px;
   }
   .board h1,
   .board p.s {

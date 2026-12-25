@@ -1,6 +1,20 @@
 import { limit, means } from '../core/averaging-table.ts';
 import { blurredAgain } from '../core/internal/geo.ts';
 import { required } from '../core/internal/required.ts';
+import {
+  columns,
+  corners,
+  dates,
+  headings,
+  phrases,
+  roundedOnce,
+  shared,
+  spellings,
+  sweep,
+  text,
+  uncertainties,
+  undated,
+} from './everyday.ts';
 import { common } from './frozen.ts';
 import type { Group } from './harness.ts';
 import { fixed, formats, own, photo } from './outputs.ts';
@@ -258,6 +272,16 @@ add(
   '0.81 km, same.',
   () => blur(10),
   'The fixed-square simulation underestimates this species too. The cause is unknown.',
+);
+add(
+  'blur-12',
+  'Corners of 100 squares that lie outside the uncertainty stated for the square',
+  'REPO',
+  'crosscheck/corners.csv, GeographicLib 2.1, 200 distances',
+  0,
+  0,
+  'Exact comparison',
+  corners,
 );
 groups.push({
   id: 'avg',
@@ -875,6 +899,92 @@ add(
   5e-5,
   'Reference rounded to the last printed digit',
   () => common(7, 5594),
+);
+groups.push({
+  id: 'day',
+  title: 'Small surveys and everyday spreadsheets',
+  about: 'A handful of open rows, and dates and positions as people type them',
+  checks: [],
+});
+add(
+  'day-01',
+  'Hidden rows sharing a site or event with one, two or three open rows, reported under that column',
+  'REPO',
+  'Invented surveys, src/proof/everyday.ts, 7 columns',
+  shared.length * 3 * 2,
+  0,
+  'Exact comparison',
+  () => sweep(false),
+);
+add(
+  'day-02',
+  'The same surveys with no link left after Cut the links',
+  'REPO',
+  'Invented surveys, src/proof/everyday.ts, 7 columns',
+  shared.length * 3 * 2,
+  0,
+  'Exact comparison',
+  () => sweep(true),
+);
+add(
+  'day-03',
+  'Ways of writing one date and time that lead to the same finding',
+  'REPO',
+  'Invented surveys, src/proof/everyday.ts, demo survey',
+  spellings.length,
+  0,
+  'Exact comparison',
+  dates,
+);
+add(
+  'day-04',
+  'Dates nobody could read are reported and stop the all-clear',
+  'REPO',
+  'Invented surveys, src/proof/everyday.ts, demo survey',
+  'inconclusive, dates listed',
+  0,
+  'Exact comparison',
+  undated,
+);
+add(
+  'day-05',
+  'Exact positions under other headings, side by side and apart, found and removed',
+  'REPO',
+  'Invented surveys, src/proof/everyday.ts',
+  headings.length * 2,
+  0,
+  'Exact comparison',
+  columns,
+);
+add(
+  'day-06',
+  'Coordinates as people write them in a note',
+  'REPO',
+  'Invented surveys, src/proof/everyday.ts',
+  phrases.length,
+  0,
+  'Exact comparison',
+  text,
+);
+add(
+  'day-07',
+  'Different places rounded once to one grid, mistaken for repeated blurs',
+  'REPO',
+  'Invented surveys, src/proof/everyday.ts',
+  0,
+  0,
+  'Exact comparison',
+  roundedOnce,
+);
+add(
+  'day-08',
+  'Uncertainty written as NA, 30 m, 15.5 km, ±20 and 1.234.567, in metres',
+  'REPO',
+  'Invented surveys, src/proof/everyday.ts',
+  '0, 30, 15500, 20, 1234567',
+  0,
+  'Exact comparison',
+  uncertainties,
 );
 groups.push({ id: 'own', title: 'The tool against itself', about: 'The tool against itself', checks: [] });
 add(

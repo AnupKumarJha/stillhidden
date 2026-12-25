@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import benchmark from '../../docs/benchmark.json';
 import { required } from '../core/internal/required.ts';
 import type { Result } from '../proof/harness.ts';
-import { Bolts, Footer, l, Navigation, t } from './shared.tsx';
+import { Bolts, Dot, Footer, l, Navigation, t } from './shared.tsx';
 import { claims, sections } from './text/proof-es.ts';
 
 type Row = Result & { group: string };
@@ -17,6 +17,7 @@ const headings: Record<string, string> = {
   sym: 'Planted fields',
   fmt: 'Formats and vocabulary',
   com: 'Common species',
+  day: 'Small surveys and everyday spreadsheets',
   own: 'Repair and disclosure tests',
 };
 function explain(r: Row) {
@@ -81,9 +82,13 @@ function Comparisons({ rows }: { rows: Row[] }) {
           r.actual ?? '—',
           c.tolerance ?? 0,
           <a href={c.source.url} target="_blank" rel="noreferrer">
-            {c.source.where.startsWith(c.source.title)
-              ? c.source.where
-              : `${c.source.title} · ${c.source.where}`}
+            {!c.source.where.startsWith(c.source.title) && (
+              <>
+                {c.source.title}
+                <Dot />
+              </>
+            )}
+            {c.source.where}
           </a>,
         ];
       })}
@@ -174,6 +179,7 @@ function Evidence() {
 function Proof() {
   const [rows, set] = useState<Row[]>([]),
     [totals, finish] = useState<{ total: number; match: number; differs: number; fail: number }>(),
+    [count, expect] = useState(0),
     worker = useRef<Worker | null>(null);
   function start() {
     delete document.documentElement.dataset.proof;
@@ -182,6 +188,7 @@ function Proof() {
     const w = new Worker(new URL('./proof-worker.ts', import.meta.url), { type: 'module' });
     worker.current = w;
     w.onmessage = ({ data }) => {
+      if (data.count) expect(data.count);
       if (data.row) set((a) => [...a, { ...data.row, group: data.group }]);
       if (data.totals) {
         const { total, match, differs, fail } = data.totals;
@@ -203,11 +210,25 @@ function Proof() {
       <main class="proof">
         <section class="board">
           <Bolts />
-          <h1>{t.proof} · Still Hidden</h1>
+          <h1>
+            {t.proof}
+            <Dot />
+            Still Hidden
+          </h1>
           <p role="status">
-            {totals
-              ? `${totals.total} ${t.comparison} · ${totals.match} ${t.match} · ${totals.differs} ${t.differs} · ${totals.fail} ${t.fail}`
-              : `${rows.length} / 107 ${t.comparison}`}
+            {totals ? (
+              <>
+                {totals.total} {t.comparison}
+                <Dot />
+                {totals.match} {t.match}
+                <Dot />
+                {totals.differs} {t.differs}
+                <Dot />
+                {totals.fail} {t.fail}
+              </>
+            ) : (
+              `${rows.length} / ${count} ${t.comparison}`
+            )}
           </p>
           <button class="fix" type="button" disabled={!totals} onClick={start}>
             {t.run}
@@ -224,7 +245,9 @@ function Proof() {
             return (
               <details key={id}>
                 <summary>
-                  {es ? sections[id] : name} · {group.length}
+                  {es ? sections[id] : name}
+                  <Dot />
+                  {group.length}
                 </summary>
                 <Comparisons rows={group} />
               </details>

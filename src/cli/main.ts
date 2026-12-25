@@ -16,6 +16,7 @@ import {
   planRepairs,
   writeReport,
 } from '../core/index.ts';
+import { openRelated } from '../core/internal/read/survey.ts';
 import { required } from '../core/internal/required.ts';
 import { groups } from '../proof/checks.ts';
 import { runAll, summarise } from '../proof/harness.ts';
@@ -25,7 +26,7 @@ stillhidden check FILE --sensitive NAME [--level 1|0.1|0.01|0.001]
 stillhidden fix FILE --sensitive NAME --out NEW_DIRECTORY [--plan recommended|links|links-wider|links-neighbours|leave-out]
 stillhidden proof
 --all | --sensitive NAME (repeatable) | --sensitive-file LIST.txt
---original FILE --older FILE --photos DIR --dates dmy|mdy --column role=name
+--original FILE --older FILE --photos DIR --dates dmy|mdy --comma thousands|decimal --column role=name
 --report NEW_FILE --lang en|es --format text|json|csv --round-heights
 One local dataset. Exit 0 no leak found or selected records omitted, 1 leaks, 2 input error or inconclusive, 3 unresolved after repair.
 Keep PRIVATE- files off the public portal.`;
@@ -65,6 +66,7 @@ async function main() {
       'sensitive-file': str,
       column: multi,
       dates: str,
+      comma: str,
       level: str,
       original: str,
       older: str,
@@ -100,12 +102,14 @@ async function main() {
     !['columns', 'check', 'fix'].includes(cmd) ||
     (format !== 'text' && format !== 'json' && format !== 'csv') ||
     (dateOrder && dateOrder !== 'mdy' && dateOrder !== 'dmy') ||
+    (v.comma && v.comma !== 'thousands' && v.comma !== 'decimal') ||
     (v.lang && v.lang !== 'es' && v.lang !== 'en')
   )
     throw new InputProblem('option');
   const columns = Object.fromEntries((v.column ?? []).map((x) => x.split('=')));
   const survey = openSurvey([...files(path), ...(v.photos ? files(v.photos) : [])], {
     dateOrder: dateOrder === 'dmy' || dateOrder === 'mdy' ? dateOrder : undefined,
+    comma: v.comma === 'thousands' || v.comma === 'decimal' ? v.comma : undefined,
     columns,
   });
   if (cmd === 'columns') {
@@ -122,7 +126,7 @@ async function main() {
     sensitive: v.all ? ('all' as const) : names,
     level: v.level ? (Number(v.level) as Level) : undefined,
     original: v.original ? openOriginal(files(v.original), survey) : undefined,
-    older: v.older ? openSurvey(files(v.older)) : undefined,
+    older: v.older ? openRelated(files(v.older), survey) : undefined,
     salt: randomBytes(24).toString('hex'),
     roundHeights: v['round-heights'],
   };

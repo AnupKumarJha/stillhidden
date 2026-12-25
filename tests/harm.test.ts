@@ -17,8 +17,8 @@ function nearTruth(raw: unknown, targets: Point[]) {
   }
   return false;
 }
-it('107 comparisons and a narrow runtime surface', () => {
-  expect(groups.flatMap((g) => g.checks)).toHaveLength(107);
+it('116 comparisons and a narrow runtime surface', () => {
+  expect(groups.flatMap((g) => g.checks)).toHaveLength(116);
   expect(Object.keys(api).sort()).toEqual(
     'InputProblem applyPlan blurredAgain checkSurvey explainFinding explainProblem formatDistance openOriginal openSurvey planRepairs toSquare version writeReport'
       .split(' ')

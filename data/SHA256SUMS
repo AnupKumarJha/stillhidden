@@ -2,6 +2,7 @@ aab8c0968639a6c52a3763ab4930fe11506e342cd8024df29b5aaf35ec20a037  ./camtrap/data
 5f4a94e8ed81151acd415d1935195e5d209934bd493a35a3db936d472706dd31  ./camtrap/deployments.csv
 cdbf6f9a2e31e1dcd63c48441ecb489266d5916a71148598a277cc8d4c53b2cc  ./camtrap/media.csv
 1805c74feb4e2edfc941ef77624b0763ddc578117ed3651241b2389ea88ac158  ./camtrap/observations.csv
+68170f94b536b657a58dfd213d63c6bd6783daf7c6774555f414d06b54b8a187  ./crosscheck/corners.csv
 1d8d3867ef388f65e2fb68a2cfdd8c5ea41a1a9651dd941b01e350b73f5d5885  ./crosscheck/geodesic.csv
 0f19bc85e2dd1524a23531a18de90ca14231ec6b6a9a62884abffa7389166ea5  ./crosscheck/utm_mgrs.csv
 c0bfe403cc477cb483b89c2fc95b00dc9614009ac325eb1bce7ff9d3a9fa848a  ./demo/photo-position.json

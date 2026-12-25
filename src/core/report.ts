@@ -192,7 +192,21 @@ const repairs: Record<RepairCode, Pair> = {
 const word = (pair: Pair, l: Language) => pair[l === 'es' ? 1 : 0];
 export const repairText = (f: Finding, l: Language) => word(repairs[f.repair ?? 'review'], l);
 export const explainProblem = (p: Problem, l: Language) =>
-  word(problems[p.code], l) + (p.rows?.length ? ` (${p.rows.slice(0, 20).join(', ')})` : '');
+  [
+    word(problems[p.code], l),
+    p.column ? (l === 'es' ? `Columna: ${p.column}.` : `Column: ${p.column}.`) : '',
+    p.rows?.length
+      ? (l === 'es' ? 'Filas ' : 'Rows ') +
+        p.rows.slice(0, 20).join(', ') +
+        (p.rows.length > 20
+          ? l === 'es'
+            ? ` y ${p.rows.length - 20} más.`
+            : ` and ${p.rows.length - 20} more.`
+          : '.')
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 export const reasonText = (f: Finding, l: Language) => word(reasons[f.reason], l);
 export const explainFinding = (f: Finding, l: Language) =>
   [
@@ -209,6 +223,7 @@ export const limitations = (r: CheckResult, l: Language) =>
   '.';
 export function formatDistance(m: number, l: Language) {
   if (!Number.isFinite(m) || m < 0) return '—';
+  if (m < 1) return l === 'es' ? 'menos de 1 m' : 'under 1 m';
   const n =
     m >= 10000
       ? String(Math.round(m / 1000))
@@ -236,18 +251,80 @@ export function outcome(r: CheckResult, l: Language) {
       ? `Fugas en ${r.rowsWithLeaks} de ${r.sensitiveRows} filas o en archivos asociados.`
       : `Leaks in ${r.rowsWithLeaks} of ${r.sensitiveRows} rows or associated files.`
     : l === 'es'
-      ? `Estas ${n} revisiones no encontraron ninguna fuga.`
-      : `These ${n} checks found no leak.`;
+      ? `Estas ${n} revisiones no encontraron ninguna fuga más fina que una cuadrícula de ${degrees(r.level, l)}.${pointer(r, l)}`
+      : `These ${n} checks found no leak finer than a ${degrees(r.level, l)} grid.${pointer(r, l)}`;
 }
+export const degrees = (level: number, l: Language) =>
+  `${l === 'es' ? String(level).replace('.', ',') : level}°`;
+const clue = (names: readonly string[], l: Language) =>
+  names
+    .map((n) => (n === 'row-order' ? (l === 'es' ? 'el orden de las filas' : 'the order of the rows') : n))
+    .join(', ');
+// A clean result over a column that finds every other row deserves a warning.
+const pointer = (r: CheckResult, l: Language) =>
+  r.selfTest?.samePlace
+    ? l === 'es'
+      ? ` En este archivo, ${clue(r.selfTest.columns, l)} lleva directamente a otras filas. Comprueba que las filas elegidas no tengan ningún valor ahí.`
+      : ` In this file, ${clue(r.selfTest.columns, l)} leads straight to other rows. Check that the selected rows hold no value there.`
+    : '';
+/** What happened when the tool played the thief on the rows that were never hidden. */
+export function selfTestText(r: CheckResult, l: Language) {
+  const x = r.selfTest;
+  if (!x)
+    return l === 'es'
+      ? 'Hay muy pocas filas abiertas para medir hasta dónde llegan estas pistas.'
+      : 'Too few open rows to measure how far these clues reach.';
+  const same = x.nineInTen <= (r.openUncertainty ?? 1),
+    by = clue(x.columns, l);
+  if (l === 'es')
+    return `Ocultamos ${x.tested} de tus filas abiertas, una por una, e intentamos encontrarlas con ${by}. ${
+      x.samePlace
+        ? 'La mitad apareció en la misma posición registrada'
+        : `La mitad apareció a menos de ${formatDistance(x.half, l)}`
+    }${same ? ', y nueve de cada diez también.' : `; nueve de cada diez, a menos de ${formatDistance(x.nineInTen, l)}.`}`;
+  return `We hid ${x.tested} of your open rows one at a time and tried to find each again through ${by}. ${
+    x.samePlace
+      ? 'Half came back at the same recorded position'
+      : `Half were found within ${formatDistance(x.half, l)}`
+  }${same ? ', and so did nine in ten.' : `, nine in ten within ${formatDistance(x.nineInTen, l)}.`}`;
+}
+/** Why a table of leaks shows no metres. */
+export const distanceNote = (r: CheckResult, l: Language) =>
+  l === 'es'
+    ? `No damos una distancia para estas filas, porque una cifra exacta permitiría editar el archivo e ir acercándose. Cada fuga sitúa el registro con más precisión que el difuminado que publicaste.${
+        r.openUncertainty ? ` Tus filas abiertas declaran ${formatDistance(r.openUncertainty, l)}.` : ''
+      }`
+    : `We give no distance for these rows, because an exact figure would let somebody edit the file and home in. Each leak places the record more finely than the blur you published.${
+        r.openUncertainty ? ` Your open rows state ${formatDistance(r.openUncertainty, l)}.` : ''
+      }`;
+export const unreadForms = (l: Language) =>
+  l === 'es'
+    ? 'En los textos leemos grados decimales, grados con minutos y segundos, UTM y metros planos, MGRS, plus codes y enlaces de mapas. No leemos metros con separador de miles, formas seguidas como 0436N07404W, geohash sin esa palabra ni lugares descritos con palabras.'
+    : 'In text we read decimal degrees, degrees with minutes and seconds, UTM and plain metres, MGRS, plus codes and map links. We do not read metres with a thousands mark, run-together forms such as 0436N07404W, a geohash without that word, or a place described in words.';
+export const scope = (r: CheckResult, l: Language) =>
+  l === 'es'
+    ? `Filas elegidas: ${r.sensitiveRows}. Filas abiertas con posición: ${r.openRows}. Cuadrícula: ${degrees(r.level, l)}.`
+    : `Selected rows: ${r.sensitiveRows}. Open rows with a position: ${r.openRows}. Grid: ${degrees(r.level, l)}.`;
 export function writeReport(
   r: CheckResult,
-  o: { format: 'json' | 'csv' | 'text'; language: Language; nameSpecies?: boolean },
+  o: { format: 'json' | 'csv' | 'text'; language: Language; date?: string },
 ) {
   const l = o.language;
   if (o.format === 'json') return JSON.stringify(r, null, 2);
   if (o.format === 'csv')
     return csv([
-      ['row', 'columns', 'severity', 'within_m', 'usually_m', 'reason', 'repair', 'limits', 'version'],
+      [
+        'row',
+        'columns',
+        'severity',
+        'within_m',
+        'usually_m',
+        'finer_than_blur',
+        'reason',
+        'repair',
+        'limits',
+        'version',
+      ],
       ...(r.findings.length
         ? r.findings.map((x) => [
             String(x.row ?? ''),
@@ -255,17 +332,22 @@ export function writeReport(
             x.severity,
             String(x.within ?? ''),
             String(x.usuallyWithin ?? ''),
+            x.finerThanBlur ? 'yes' : '',
             reasonText(x, l),
             repairText(x, l),
             limitations(r, l),
             r.toolVersion,
           ])
-        : [['', '', '', '', '', outcome(r, l), '', limitations(r, l), r.toolVersion]]),
+        : [['', '', '', '', '', '', outcome(r, l), '', limitations(r, l), r.toolVersion]]),
     ]);
   return [
-    `Still Hidden ${r.toolVersion}`,
+    [`Still Hidden ${r.toolVersion}`, o.date].filter(Boolean).join(' · '),
+    scope(r, l),
     outcome(r, l),
+    ...(r.sensitiveRows ? [selfTestText(r, l)] : []),
+    ...(r.findings.some((x) => x.finerThanBlur && x.within === null) ? [distanceNote(r, l)] : []),
     limitations(r, l),
+    unreadForms(l),
     ...r.findings.map((x) =>
       [x.severity, x.within === null ? '—' : formatDistance(x.within, l), explainFinding(x, l)].join(' · '),
     ),

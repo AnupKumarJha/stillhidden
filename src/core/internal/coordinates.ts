@@ -114,6 +114,11 @@ function find(t: string) {
       put('UTM', ...fromUtm(z, N >= 5.5e6, E, N), 0.5 / 111e3, m[0]);
     }
   }
+  // A short link or a three-word address opens on one spot. We cannot follow it.
+  for (m of t.matchAll(
+    /\b(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:map\.)?what3words\.com|w3w\.co|osm\.org\/go)\/[^\s"'<>)]+/gi,
+  ))
+    out.push({ kind: 'link', lat: NaN, lon: NaN, half: NaN, text: m[0] });
   // Metres with no zone, or in a national grid, cannot be placed on the globe
   // here. Whoever reads the file will know the zone, so the pair still counts.
   if (!out.some((o) => o.kind === 'UTM' || o.kind === 'MGRS'))

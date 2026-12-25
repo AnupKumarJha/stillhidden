@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   type CheckResult,
   explainProblem,
@@ -11,8 +11,53 @@ import {
 import { aliases } from '../core/internal/read/table.ts';
 import { clearDownloads, download } from './download.ts';
 import { Results } from './results.tsx';
-import { distance, l, t } from './shared.tsx';
+import { Dot, distance, l, t } from './shared.tsx';
 import type { Request, Response } from './worker.ts';
+
+/** The browser labels its own file button in its own language. This one speaks the page's. */
+function FilePick({
+  label,
+  multiple,
+  onFiles,
+}: {
+  label: string;
+  multiple: boolean;
+  onFiles: (files: File[]) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null),
+    id = useId();
+  const [names, show] = useState<string[]>([]);
+  return (
+    <div class="file">
+      <span id={`${id}-label`}>{label}</span>
+      <div>
+        <input
+          hidden
+          type="file"
+          ref={input}
+          multiple={multiple}
+          onChange={(e) => {
+            const files = [...(e.currentTarget.files ?? [])];
+            show(files.map((f) => f.name));
+            onFiles(files);
+          }}
+        />
+        <button
+          type="button"
+          id={`${id}-button`}
+          aria-labelledby={`${id}-label ${id}-button`}
+          aria-describedby={`${id}-files`}
+          onClick={() => input.current?.click()}
+        >
+          {multiple ? t.pickMany : t.pick}
+        </button>
+        <small id={`${id}-files`}>
+          {!names.length ? t.noFile : names.length === 1 ? names[0] : `${names.length} ${t.files}`}
+        </small>
+      </div>
+    </div>
+  );
+}
 export function SurveyPanel() {
   const worker = useRef<Worker | null>(null),
     panel = useRef<HTMLElement>(null),
@@ -188,16 +233,27 @@ export function SurveyPanel() {
         </div>
       </div>
       {!s && !progress && <p>{t.accepts}</p>}
-      {(s || progress || error) && <small>{t.clearHint}</small>}
+      {(s || progress || error) && <small class="screen">{t.clearHint}</small>}
       {progress && (
         <p role="status">
-          {t[progress[0] as 'first']} · {progress[1]} / {progress[2]}{' '}
-          <progress value={progress[1]} max={Math.max(progress[2], 1)} />
+          {t[progress[0] as 'first']}
+          <Dot />
+          {progress[1]} / {progress[2]} <progress value={progress[1]} max={Math.max(progress[2], 1)} />
         </p>
       )}
       {error && (
         <div tabIndex={-1} role="alert" class="alarm">
           {error.file === 'worker' ? t.noWorker : explainProblem(error, l)}
+          {error.code === 'comma' && (
+            <div class="actions">
+              <button type="button" onClick={() => reopen({ comma: 'thousands' })}>
+                {t.thousands}
+              </button>
+              <button type="button" onClick={() => reopen({ comma: 'decimal' })}>
+                {t.decimal}
+              </button>
+            </div>
+          )}
           {error.code === 'date-order' && (
             <div class="actions">
               <button type="button" onClick={() => reopen({ dateOrder: 'dmy' })}>
@@ -213,7 +269,9 @@ export function SurveyPanel() {
       {s && !result && (
         <div class="questions" hidden={!!progress}>
           <p>
-            {s.rows} {t.rows} · {s.photographs} JPEG
+            {s.rows} {t.rows}
+            <Dot />
+            {s.photographs} JPEG
           </p>
           {!!s.problems.length && (
             <details>
@@ -276,7 +334,11 @@ export function SurveyPanel() {
                         )
                       }
                     />
-                    <i>{x.name}</i> · {x.rows}
+                    <span>
+                      <i>{x.name}</i>
+                      <Dot />
+                      {x.rows}
+                    </span>
                   </label>
                 ))}
                 {matches.length > limit && (
@@ -307,12 +369,20 @@ export function SurveyPanel() {
             {([1, 0.1, 0.01, 0.001] as Level[]).map((x) => (
               <label key={x}>
                 <input type="radio" name="level" checked={(level ?? hint) === x} onChange={() => choose(x)} />
-                {x.toLocaleString(l)}° · {distance(x * 111320)}
+                <span>
+                  {x.toLocaleString(l)}°
+                  <Dot />
+                  {distance(x * 111320)}
+                </span>
               </label>
             ))}
           </div>
           <p>
-            {t.auto} · {hint.toLocaleString(l)}° · {distance(hint * 111320)}
+            {t.auto}
+            <Dot />
+            {hint.toLocaleString(l)}°
+            <Dot />
+            {distance(hint * 111320)}
           </p>
           <label>
             <input
@@ -325,16 +395,14 @@ export function SurveyPanel() {
           </label>
           <h3>{t['q-extra']}</h3>
           {(['original', 'older', 'photos'] as const).map((k) => (
-            <label class="file" key={k}>
-              {t[`x-${k}`]}
-              <input
-                type="file"
-                multiple={k === 'photos'}
-                onChange={(e) => {
-                  extras.current[k] = [...(e.currentTarget.files ?? [])];
-                }}
-              />
-            </label>
+            <FilePick
+              key={k}
+              label={t[`x-${k}`]}
+              multiple={k === 'photos'}
+              onFiles={(files) => {
+                extras.current[k] = files;
+              }}
+            />
           ))}
           <button
             class="primary"
@@ -346,7 +414,15 @@ export function SurveyPanel() {
           </button>
         </div>
       )}
-      {result && !progress && <Results r={result} send={send} plans={plans} saved={saved} />}
+      {result && !progress && (
+        <Results
+          r={result}
+          send={send}
+          plans={plans}
+          saved={saved}
+          camera={s?.kind === 'camera-trap-package'}
+        />
+      )}
     </section>
   );
 }

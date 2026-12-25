@@ -7,6 +7,7 @@ export const sections: Record<string, string> = {
   sym: 'Campos simulados',
   fmt: 'Formatos y vocabulario',
   com: 'Especies comunes',
+  day: 'Muestreos pequeños y hojas de cálculo comunes',
   own: 'Pruebas de corrección y divulgación',
 };
 export const claims: Record<string, string[]> = {
@@ -45,6 +46,7 @@ export const claims: Record<string, string[]> = {
     'Distancia en Corea en km',
     'Segunda especie en km',
     'Tercera especie en km',
+    'Esquinas de 100 celdas que quedan fuera de la incertidumbre declarada',
   ],
   avg: [
     'Diez copias en km',
@@ -109,6 +111,16 @@ export const claims: Record<string, string[]> = {
     'Mismo mes',
     'Sin vínculo',
     'Proporción por debajo de 100 m',
+  ],
+  day: [
+    'Filas ocultas que comparten sitio o evento con una, dos o tres filas abiertas, señaladas en esa columna',
+    'Los mismos muestreos sin vínculos tras cortar los vínculos',
+    'Formas de escribir una fecha y hora que llevan al mismo hallazgo',
+    'Las fechas ilegibles se avisan e impiden dar el visto bueno',
+    'Posiciones exactas con otros encabezados, juntas y separadas, halladas y retiradas',
+    'Coordenadas tal como se escriben en una nota',
+    'Lugares distintos redondeados una vez a la misma cuadrícula, confundidos con difuminados repetidos',
+    'Incertidumbre escrita como NA, 30 m, 15.5 km, ±20 y 1.234.567, en metros',
   ],
   own: [
     'Falsas alarmas de vínculos',

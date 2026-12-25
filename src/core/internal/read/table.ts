@@ -87,7 +87,10 @@ export function holdsPosition(table: Table, i: number, text: string) {
     longitude =
       list.some((w) => /^(?:lon|lng|longitude|longitud)$/.test(w)) ||
       (list.includes('long') &&
-        table.headers.some((h, j) => j !== i && words(h).some((w) => latitudeWord.test(w))));
+        table.headers.some(
+          (h, j) =>
+            j !== i && table.keys[j] !== 'decimalLatitude' && words(h).some((w) => latitudeWord.test(w)),
+        ));
   if (
     latitude ||
     longitude ||

@@ -7,6 +7,7 @@ import { Grid } from './grid.tsx';
 import { Bolts, distance, Footer, l, Navigation, t } from './shared.tsx';
 import { SurveyPanel } from './survey.tsx';
 
+const outset = illustrate(0).distance;
 function Demonstration() {
   const [bits, set] = useState(0),
     [fixed, fix] = useState(false);
@@ -58,7 +59,7 @@ function Demonstration() {
           </div>
         </div>
         <div class="reading" aria-live="polite" aria-atomic="true">
-          <Grid d={view.distance} prev={prev.current} example />
+          <Grid d={view.distance} prev={prev.current} start={outset} example />
           <p class="caption">{fixed ? t.cost : clue}</p>
         </div>
       </div>
