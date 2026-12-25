@@ -104,8 +104,11 @@ describe('one open row is enough', () => {
     const named = checkSurvey(s, o).findings.filter((f) => f.reason === 'mention');
     expect(named.map((f) => f.columns[0]).sort()).toEqual(['Foto', 'Observaciones', 'eventID']);
     const { files, recheck } = applyPlan(s, 'links', o);
-    expect(text(files).split('\r\n')[1]).toContain('Quebrada a 300 m de la estación [withheld]');
-    expect(text(files).split('\r\n')[1]).not.toMatch(/CT.?09/);
+    const orchid = text(files)
+      .split('\r\n')
+      .find((line) => line.startsWith('Orchis'));
+    expect(orchid).toContain('Quebrada a 300 m de la estación [withheld]');
+    expect(orchid).not.toMatch(/CT.?09/);
     expect(recheck.outcome).toBe('no-leak-found');
   });
 });

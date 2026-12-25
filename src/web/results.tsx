@@ -1,6 +1,7 @@
 import type { CheckResult, Finding, Plan, PlanName } from '../core/index.ts';
 import { required } from '../core/internal/required.ts';
 import {
+  columnText,
   distanceNote,
   limitations,
   olderText,
@@ -9,6 +10,7 @@ import {
   repairText,
   scope,
   selfTestText,
+  severityText,
   unreadForms,
 } from '../core/report.ts';
 import { download } from './download.ts';
@@ -106,6 +108,7 @@ function Plans({ plans, send, camera }: { plans: Plan[]; send: Send; camera: boo
                         </span>
                       ))}
                     </p>
+                    {p.rowsMoved > 0 && <p>{t.moved.replace('{n}', String(p.rowsMoved))}</p>}
                   </>
                 )}
                 <p>
@@ -133,7 +136,7 @@ function Table({ rows }: { rows: Finding[] }) {
   const measured = rows.some((x) => x.within !== null || x.usuallyWithin !== null);
   const columns: [string, (x: Finding) => preact.ComponentChildren][] = [
     [t.row, (x) => x.row ?? '—'],
-    [t.severity, (x) => (x.severity === 'look' ? t.review : t[x.severity])],
+    [t.severity, (x) => severityText(x, l)],
     ...(measured
       ? ([
           [t.half, (x) => `${distance(x.within)} ${x.basis === 'other-surveys' ? t.otherSurveys : ''}`],
@@ -147,7 +150,7 @@ function Table({ rows }: { rows: Finding[] }) {
       <summary>
         {!!f.columns.length && (
           <>
-            {f.columns.join(', ')}
+            {columnText(f, l)}
             <Dot />
           </>
         )}
@@ -235,7 +238,7 @@ export function Results({
           <p class="screen">{t.contact}</p>
           {unmeasured && <p>{distanceNote(r, l)}</p>}
           {first && !first.alreadyPublic && (
-            <p>{[first.columns.join(', '), reasonText(first, l)].filter(Boolean).join(': ')}</p>
+            <p>{[columnText(first, l), reasonText(first, l)].filter(Boolean).join(': ')}</p>
           )}
           {r.findings.some((f) => f.alreadyPublic) && <p class="alarm">{t.already}</p>}
         </div>

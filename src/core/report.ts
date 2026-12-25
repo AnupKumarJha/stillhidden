@@ -8,6 +8,7 @@ import type {
   ProblemCode,
   ReasonCode,
   RepairCode,
+  Severity,
 } from './types.ts';
 
 type Pair = [string, string];
@@ -193,7 +194,31 @@ const repairs: Record<RepairCode, Pair> = {
   withdraw: ['Request withdrawal', 'Solicitar retirada'],
   review: ['Review manually', 'Revisar a mano'],
 };
+const severities: Record<Severity, Pair> = {
+  leak: ['Leak', 'Fuga'],
+  narrows: ['Narrows', 'Acota'],
+  look: ['Review', 'Revisar'],
+};
+/** Clues that are no column of the survey. A reader must never take these codes for headings. */
+const elsewhere: Record<string, Pair> = {
+  'row-order': ['the order of the rows', 'el orden de las filas'],
+  'attached-file': ['a file beside the survey', 'un archivo que acompaña al muestreo'],
+  'extension-table': ['an extension table', 'una tabla de extensión'],
+};
 const word = (pair: Pair, l: Language) => pair[l === 'es' ? 1 : 0];
+export const severityText = (f: Finding, l: Language) => word(severities[f.severity], l);
+const clue = (names: readonly string[], l: Language) =>
+  names
+    .map((n) => {
+      const pair = elsewhere[n];
+      return pair ? word(pair, l) : l === 'es' ? n.replace(/^column (\d+)$/, 'columna $1') : n;
+    })
+    .join(', ');
+/** Where a finding was seen, in words that can open a line. Headings are left as typed. */
+export function columnText(f: Finding, l: Language) {
+  const text = clue(f.columns, l);
+  return elsewhere[f.columns[0] ?? ''] ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+}
 export const repairText = (f: Finding, l: Language) => word(repairs[f.repair ?? 'review'], l);
 export const explainProblem = (p: Problem, l: Language) =>
   [
@@ -214,12 +239,7 @@ export const explainProblem = (p: Problem, l: Language) =>
     .join(' ');
 export const reasonText = (f: Finding, l: Language) => word(reasons[f.reason], l);
 export const explainFinding = (f: Finding, l: Language) =>
-  [
-    f.row ? (l === 'es' ? 'Fila ' : 'Row ') + f.row : '',
-    f.columns.join(', '),
-    reasonText(f, l),
-    repairText(f, l),
-  ]
+  [f.row ? (l === 'es' ? 'Fila ' : 'Row ') + f.row : '', columnText(f, l), reasonText(f, l), repairText(f, l)]
     .filter(Boolean)
     .join(' · ');
 export const limitations = (r: CheckResult, l: Language) =>
@@ -279,10 +299,6 @@ export function outcome(r: CheckResult, l: Language) {
 }
 export const degrees = (level: number, l: Language) =>
   `${l === 'es' ? String(level).replace('.', ',') : level}°`;
-const clue = (names: readonly string[], l: Language) =>
-  names
-    .map((n) => (n === 'row-order' ? (l === 'es' ? 'el orden de las filas' : 'the order of the rows') : n))
-    .join(', ');
 // A clean result over a column that finds every other row deserves a warning.
 const pointer = (r: CheckResult, l: Language) =>
   r.selfTest?.samePlace && !r.selfTest.columns.includes('row-order')
@@ -351,11 +367,11 @@ export function writeReport(
       ...(r.findings.length
         ? r.findings.map((x) => [
             String(x.row ?? ''),
-            x.columns.join(' '),
-            x.severity,
+            columnText(x, l),
+            severityText(x, l),
             String(x.within ?? ''),
             String(x.usuallyWithin ?? ''),
-            x.finerThanBlur ? 'yes' : '',
+            x.finerThanBlur ? (l === 'es' ? 'sí' : 'yes') : '',
             reasonText(x, l),
             repairText(x, l),
             limitations(r, l),
@@ -372,7 +388,9 @@ export function writeReport(
     limitations(r, l),
     unreadForms(l),
     ...r.findings.map((x) =>
-      [x.severity, x.within === null ? '—' : formatDistance(x.within, l), explainFinding(x, l)].join(' · '),
+      [severityText(x, l), x.within === null ? '—' : formatDistance(x.within, l), explainFinding(x, l)].join(
+        ' · ',
+      ),
     ),
   ].join('\n');
 }

@@ -120,6 +120,8 @@ export function lintChecks(groups: Group[]): string[] {
       seen.add(c.id);
       if (!/^https?:\/\//.test(c.source.url)) problems.push(`${c.id}: source needs a URL`);
       if (!c.source.where.trim()) problems.push(`${c.id}: say where in the source the value is printed`);
+      if (!/[a-z]{3}/.test(c.source.title) || /https?:|\bLink\d/.test(`${c.source.title} ${c.source.where}`))
+        problems.push(`${c.id}: name the source in words, not by a code or a bare address`);
       if ((c.tolerance ?? 0) > 0 && !c.toleranceReason) problems.push(`${c.id}: tolerance without a reason`);
       if (typeof c.expected === 'number' && !Number.isFinite(c.expected))
         problems.push(`${c.id}: expected is not finite`);

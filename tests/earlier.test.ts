@@ -70,7 +70,8 @@ describe('an older published copy', () => {
   it('that misses some of the chosen rows says how many', () => {
     const s = openSurvey(applyPlan(plotted('Parcela'), 'links-neighbours', o).files),
       f = state(s),
-      kept = f.rows.filter((r) => r.line !== 10).map((r) => r.cells),
+      dropped = f.rows.findLast((r) => r.species === o.sensitive[0]),
+      kept = f.rows.filter((r) => r !== dropped).map((r) => r.cells),
       older = openSurvey([fileOf('older.csv', csv([f.main.headers, ...kept]))]);
     const r = checkSurvey(s, { ...o, older });
     expect(r.outcome).toBe('no-leak-found');

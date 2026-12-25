@@ -15,6 +15,7 @@ import { value } from './detect.ts';
 import { including, match, together } from './earlier.ts';
 import {
   camera,
+  carry,
   clone,
   grid,
   redact,
@@ -33,6 +34,7 @@ import { base, zip } from './read/archive.ts';
 import { get, openSurvey, type Row, state, verified } from './read/survey.ts';
 import { csv, fileOf } from './read/table.ts';
 import { required } from './required.ts';
+import { followsDates } from './sequence.ts';
 export const hash = (s: string) => bytesToHex(sha256(new TextEncoder().encode(s)));
 const plans: PlanName[] = ['links', 'links-wider', 'links-neighbours', 'leave-out'];
 type Options = PlanOptions & { date?: string; organisation?: string };
@@ -51,12 +53,17 @@ function perform(s: Survey, name: PlanName, o: Options, start = examine(s, o)) {
   const log = new Map<Change, Set<string>>(),
     fields: Record<string, number> = Object.create(null),
     keyPairs = [['old', 'new']],
-    renamed = new Map<string, string>();
-  const record = (change: Change, id: string) => {
+    renamed = new Map<string, string>(),
+    // The identifier each record carries in the published copy, by the one it came with. Empty if it has none.
+    published = new Map<string, string>();
+  const record = (change: Change, from: string) => {
     const ids = log.get(change) ?? new Set<string>();
-    ids.add(id);
+    ids.add(from);
     log.set(change, ids);
   };
+  // Rows change places and names between passes. This says which record now stands where.
+  let origin = start.f.rows.map((r) => value(start.f, r, 'occurrenceID') || `row-${r.line}`);
+  const moved = new Set<string>();
   let current = start,
     files: InputFile[] = [],
     passes = 0,
@@ -82,29 +89,39 @@ function perform(s: Survey, name: PlanName, o: Options, start = examine(s, o)) {
         list.push(e);
         by.set(e.row, list);
       }
-    const move = evidence.some((e) => e.fix === 'move' && e.severity !== 'look'),
-      rekey = evidence.some(
-        (e) => e.fix === 'cut' && e.keys.includes('occurrenceID') && e.severity !== 'look',
-      );
+    const leaks = evidence.filter((e) => e.severity !== 'look'),
+      shorten = leaks.some((e) => e.fix === 'reduce'),
+      running = shorten && !cam && !drop ? followsDates(f, current.open) : [],
+      // Whatever linked a hidden row to its neighbours, standing between them says the same. So once a date,
+      // a station or a number has to go, the place in the file goes too, whether or not a check blamed it.
+      move = leaks.some((e) => e.row && e.d === 2 && ['move', 'reduce', 'cut', 'name'].includes(e.fix)),
+      rekey =
+        running.includes('occurrenceID') ||
+        leaks.some((e) => e.fix === 'cut' && e.keys.includes('occurrenceID'));
     const first = new Map<string, Row>(),
-      later: string[][] = [],
       removed = new Set<string>();
-    const rows: string[][] = [];
+    const keys = new Map<string, string>();
+    type Line = { cells: string[]; from: string };
+    const rows: Line[] = [],
+      later: Line[] = [];
     for (const [i, r] of f.rows.entries()) {
       const cells = required(t.rows[i]),
-        id = value(f, r, 'occurrenceID') || `row-${r.line}`;
+        id = value(f, r, 'occurrenceID') || `row-${r.line}`,
+        from = origin[i] ?? id;
       if (held.has(r) && drop) {
         removed.add(id);
         for (const name of value(f, r, 'associatedMedia').split(/[|;]/)) omitted.add(base(name.trim()));
-        record('omit', id);
+        record('omit', from);
         continue;
       }
       if (rekey) {
         const key = hash(o.salt + id).slice(0, 16);
         if (!scan(id).length) keyPairs.push([id, key]);
         renamed.set(key, renamed.get(id) ?? id);
+        keys.set(id, key);
         set(t, cells, 'occurrenceID', key);
       }
+      published.set(from, get(t, cells, 'occurrenceID'));
       if (!held.has(r)) {
         if (
           passes === 1 &&
@@ -117,22 +134,21 @@ function perform(s: Survey, name: PlanName, o: Options, start = examine(s, o)) {
           grid(t, cells, level, f.opts.comma)
         ) {
           others++;
-          record('grid', id);
+          record('grid', from);
         }
-        rows.push(cells);
+        rows.push({ cells, from });
         continue;
       }
       const findings = by.get(r) ?? [];
       const old = previous?.get(r);
       const prior = old?.p && older && r.p && findings.some((e) => e.reason === 'overlap') ? old : null;
       const update = (k: string, v: string) => set(t, cells, k, v);
-      const who = get(t, cells, 'occurrenceID') || id;
       if (prior && older) {
         // The older file may use another decimal mark or another unit.
         setPlace(t, cells, value(older, prior, 'decimalLatitude'), value(older, prior, 'decimalLongitude'));
         if (prior.u) setUncertainty(t, cells, prior.u);
         else update('coordinateUncertaintyInMeters', value(older, prior, 'coordinateUncertaintyInMeters'));
-        record('cut', who);
+        record('cut', from);
       } else if (
         !cam &&
         r.p &&
@@ -142,7 +158,7 @@ function perform(s: Survey, name: PlanName, o: Options, start = examine(s, o)) {
         const sq = toSquare(...r.p, level);
         setPlace(t, cells, sq.latitude, sq.longitude);
         setUncertainty(t, cells, sq.uncertainty + Math.ceil(r.u));
-        record('grid', who);
+        record('grid', from);
       }
       for (const e of findings) {
         if (e.reason === 'repeat') {
@@ -151,7 +167,7 @@ function perform(s: Survey, name: PlanName, o: Options, start = examine(s, o)) {
             const sq = toSquare(...origPt, level);
             setPlace(t, cells, sq.latitude, sq.longitude);
             setUncertainty(t, cells, sq.uncertainty);
-            record('grid', who);
+            record('grid', from);
           } else {
             const k = required(e.keys[0]),
               group = `${k}|${value(f, r, k)}`,
@@ -161,7 +177,7 @@ function perform(s: Survey, name: PlanName, o: Options, start = examine(s, o)) {
               setPlace(t, cells, value(f, source, 'decimalLatitude'), value(f, source, 'decimalLongitude'));
               update('coordinateUncertaintyInMeters', value(f, source, 'coordinateUncertaintyInMeters'));
             }
-            record('cut', who);
+            record('cut', from);
           }
         }
         if (e.fix === 'cut' || e.fix === 'redact' || e.fix === 'round' || e.fix === 'name')
@@ -186,12 +202,18 @@ function perform(s: Survey, name: PlanName, o: Options, start = examine(s, o)) {
             if (v !== next) {
               update(k, next);
               fields[k] = (fields[k] ?? 0) + 1;
-              record('cut', who);
+              record('cut', from);
             }
           }
-        if (e.fix === 'strip') record('cut', who);
+        if (e.fix === 'strip') record('cut', from);
       }
       if (findings.some((e) => e.fix === 'reduce')) {
+        for (const k of running)
+          if (k !== 'occurrenceID' && get(t, cells, k)) {
+            update(k, /Number/.test(k) ? '' : '[withheld]');
+            fields[k] = (fields[k] ?? 0) + 1;
+            record('cut', from);
+          }
         reduce(t, cells, r);
         const length = get(t, cells, 'eventDate').length;
         const team = teams.get(id);
@@ -202,11 +224,14 @@ function perform(s: Survey, name: PlanName, o: Options, start = examine(s, o)) {
           !findings.some((e) => e.fix === 'cut' && e.keys.includes('recordedBy'))
         )
           update('recordedBy', team);
-        record(length === 7 ? 'month' : length === 4 ? 'year' : 'cut', who);
+        record(length === 7 ? 'month' : length === 4 ? 'year' : 'cut', from);
       }
-      if (findings.some((e) => e.reason === 'offset')) record('locality', who);
-      if (move) record('cut', who);
-      if (!cam && [...log.values()].some((ids) => ids.has(who))) {
+      if (findings.some((e) => e.reason === 'offset')) record('locality', from);
+      if (move) {
+        record('order', from);
+        moved.add(from);
+      }
+      if (!cam && [...log.values()].some((ids) => ids.has(from))) {
         for (const [key, msg] of [
           ['informationWithheld', 'Linked attributes restricted.'],
           ['dataGeneralizations', 'See treatment record.'],
@@ -215,12 +240,22 @@ function perform(s: Survey, name: PlanName, o: Options, start = examine(s, o)) {
           if (!v.includes(msg)) update(key, `${v} ${msg}`.trim());
         }
       }
-      if (move) later.push(cells);
-      else rows.push(cells);
+      (move ? later : rows).push({ cells, from });
     }
-    t.rows = rows.concat(
-      later.sort((a, b) => hash(o.salt + a.join('|')).localeCompare(hash(o.salt + b.join('|')))),
-    );
+    // The key of this shuffle is never published. Only what the row now says goes into it.
+    const shuffled = later
+      .map((line) => ({ line, at: hash(o.salt + line.cells.join('|')) }))
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .map((x) => x.line);
+    const lines = [...rows, ...shuffled];
+    t.rows = lines.map((x) => x.cells);
+    origin = lines.map((x) => x.from);
+    if (!cam)
+      carry(
+        tables,
+        keys,
+        shuffled.map((x) => get(t, x.cells, 'occurrenceID')),
+      );
     const retained = cam ? camera(tables, hidden, drop, level, f.opts.comma) : null;
     if (cam && !drop) {
       for (const r of hidden) record('grid', value(f, r, 'occurrenceID'));
@@ -307,11 +342,12 @@ function perform(s: Survey, name: PlanName, o: Options, start = examine(s, o)) {
     otherRowsChanged: others,
     rowsLeftOut: drop ? start.hidden.length : 0,
     photographsCleaned: cleaned,
+    rowsMoved: moved.size,
     passes,
   };
   const output: Cleaned = {
     files: start.f.zip ? [{ name: 'survey.zip', bytes: zip(files) }] : files,
-    note: note(log, o.date, o.organisation),
+    note: note(log, published, o.date, o.organisation),
     privateKey: keyPairs.length > 1 ? fileOf('PRIVATE-identifiers.csv', csv(keyPairs)) : null,
     recheck,
   };

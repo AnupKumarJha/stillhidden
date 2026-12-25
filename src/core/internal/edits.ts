@@ -134,6 +134,22 @@ export function camera(tables: Draft[], hidden: Row[], drop: boolean, level: Lev
   }
   return new Set(m.rows.map((r) => base(get(m, r, 'associatedMedia'))));
 }
+/**
+ * Extension tables list the same records again. They take the new identifiers, and the rows of the records that moved
+ * go to the end in the new order, or they would still show where each one stood.
+ */
+export function carry(tables: Table[], keys: ReadonlyMap<string, string>, moved: readonly string[]) {
+  const place = new Map(moved.map((id, i) => [id, i + 1]));
+  for (const t of tables.slice(1)) {
+    if (!t.meta) continue;
+    for (const row of t.rows) {
+      const id = get(t, row, 'coreid');
+      set(t, row, 'coreid', keys.get(id) ?? id);
+    }
+    const at = (row: string[]) => place.get(get(t, row, 'coreid')) ?? 0;
+    t.rows.sort((a, b) => at(a) - at(b));
+  }
+}
 export function reduce(t: Table, c: string[], r: Row) {
   const d = r.date,
     rec = get(t, c, 'recordedBy');

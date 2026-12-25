@@ -36,6 +36,7 @@ function Demonstration() {
         <div class="frame">
           <img src="./animal.svg" alt={t.alt} width="320" height="180" />
           <div class="strip">
+            <p class={fixed ? 'cue done' : 'cue'}>{t.press}</p>
             {fields.map((label, i) => (
               <button
                 type="button"

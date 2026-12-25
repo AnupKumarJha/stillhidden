@@ -199,6 +199,16 @@ p.s {
   background: #f2f2f2;
   color: #0b0b0b;
 }
+.cue {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 7px 10px 6px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.cue.done {
+  visibility: hidden;
+}
 .idle {
   grid-column: 1 / -1;
   padding: 6px 10px;
@@ -406,12 +416,19 @@ button:not(:disabled):hover {
 .strip button:not(:disabled):hover {
   box-shadow: inset 0 -4px var(--paint);
 }
-.strip button[aria-pressed="true"]::before {
+.strip button::before {
   content: "";
+  box-sizing: border-box;
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   margin-right: 6px;
+  border: 1px solid currentColor;
+}
+.strip button:disabled::before {
+  display: none;
+}
+.strip button[aria-pressed="true"]::before {
   background: currentColor;
 }
 .moon {

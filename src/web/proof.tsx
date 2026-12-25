@@ -4,7 +4,7 @@ import benchmark from '../../docs/benchmark.json';
 import { required } from '../core/internal/required.ts';
 import type { Result } from '../proof/harness.ts';
 import { Bolts, Dot, Footer, l, Navigation, t } from './shared.tsx';
-import { claims, sections } from './text/proof-es.ts';
+import { claims, sections, sourceEs } from './text/proof-es.ts';
 
 type Row = Result & { group: string };
 const es = l === 'es';
@@ -82,13 +82,9 @@ function Comparisons({ rows }: { rows: Row[] }) {
           r.actual ?? '—',
           c.tolerance ?? 0,
           <a href={c.source.url} target="_blank" rel="noreferrer">
-            {!c.source.where.startsWith(c.source.title) && (
-              <>
-                {c.source.title}
-                <Dot />
-              </>
-            )}
-            {c.source.where}
+            {es ? sourceEs(c.source.title) : c.source.title}
+            <Dot />
+            {es ? sourceEs(c.source.where) : c.source.where}
           </a>,
         ];
       })}

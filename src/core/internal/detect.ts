@@ -211,7 +211,14 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
       file.name.split('/').some((part) => scan(part).length) ||
       (content && (scan(content).length || (/\.json$/i.test(file.name) && hasGeography(content))))
     )
-      out.push({ row: null, d: 1, keys: ['metadata'], reason: 'written', fix: 'redact', severity: 'leak' });
+      out.push({
+        row: null,
+        d: 1,
+        keys: ['attached-file'],
+        reason: 'written',
+        fix: 'redact',
+        severity: 'leak',
+      });
   }
   let linkedText = false;
   for (const t of f.tables.slice(1)) {
@@ -224,7 +231,14 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
       if (t.meta && cells.some((v, i) => t.keys[i] !== 'coreid' && v.trim())) linkedText = true;
       for (const text of cells)
         if (scan(text).length)
-          out.push({ row, d: 1, keys: ['extension'], reason: 'written', fix: 'redact', severity: 'leak' });
+          out.push({
+            row,
+            d: 1,
+            keys: ['extension-table'],
+            reason: 'written',
+            fix: 'redact',
+            severity: 'leak',
+          });
     }
   }
   return {

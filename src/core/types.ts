@@ -142,6 +142,7 @@ export interface Plan {
   readonly otherRowsChanged: number;
   readonly rowsLeftOut: number;
   readonly photographsCleaned: number;
+  readonly rowsMoved: number; // hidden rows now shuffled together at the end of the table
   readonly passes: number;
 }
 export interface PlanOptions extends CheckOptions {

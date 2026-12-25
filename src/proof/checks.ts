@@ -26,32 +26,82 @@ import { plant } from './plant.ts';
 import { blur, geo, squareOffsets, written } from './reference.ts';
 
 const sources = {
-  GBP: 'https://docs.gbif.org/georeferencing-best-practices/1.0/en/',
-  CH: 'https://docs.gbif.org/sensitive-species-best-practices/master/en/',
-  CWM: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2526988/',
-  SNY: 'https://pubs.usgs.gov/pp/1395/report.pdf',
-  DWC: 'https://dwc.tdwg.org/terms/',
-  DWT: 'https://dwc.tdwg.org/text/',
-  SYM: 'https://docs.symbiota.org/Collection_Manager_Guide/Data_Publishing/redacting_obscuring_data/',
-  ALA: 'https://raw.githubusercontent.com/AtlasOfLivingAustralia/sds/d3caedad9879268b716dc08473207daf98c91a43/src/test/java/au/org/ala/sds/util/GeneralisedLocationTest.java',
-  ALA2: 'https://raw.githubusercontent.com/AtlasOfLivingAustralia/sds/d3caedad9879268b716dc08473207daf98c91a43/src/test/java/au/org/ala/sds/GeneraliseTest.java',
-  INA: 'https://help.inaturalist.org/en/support/solutions/articles/151000169938-what-is-geoprivacy-what-does-it-mean-for-an-observation-to-be-obscured-',
-  OBS: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12451486/',
-  RASD: 'https://github.com/tdwg/sensitive-species-extension',
-  CDP: 'https://github.com/tdwg/camtrap-dp/tree/main/example',
-  REPO: 'https://github.com/AnupKumarJha/stillhidden/tree/main/data',
-  CIPA: 'https://www.cipa.jp/e/std/std-sec.html',
-  BDQ: 'https://raw.githubusercontent.com/tdwg/bdq/master/tg2/_review/docs/guide/implementers/TG2_test_validation_data.csv',
-  RFC: 'https://www.rfc-editor.org/rfc/rfc5870#section-6.2',
-  OLC: 'https://github.com/google/open-location-code/blob/main/test_data/decoding.csv',
-  NIST: 'https://csrc.nist.gov/projects/cryptographic-standards-and-guidelines/example-values',
-  Link014: 'https://en.wikipedia.org/wiki/Universal_Transverse_Mercator_coordinate_system',
-  Link015: 'https://en.wikipedia.org/wiki/Universal_Transverse_Mercator_coordinate_system',
-  Link24: 'https://oeis.org/A091505',
-  Link25: 'https://oeis.org/A103712',
-  Link36: 'https://en.wikipedia.org/wiki/ISO_6709',
-  Link310: 'https://en.wikipedia.org/wiki/Geohash',
-  Link311: 'https://en.wikipedia.org/wiki/Military_Grid_Reference_System',
+  GBP: {
+    title: 'Georeferencing Best Practices, GBIF',
+    url: 'https://docs.gbif.org/georeferencing-best-practices/1.0/en/',
+  },
+  CH: {
+    title: 'Best practices for sensitive species data, GBIF',
+    url: 'https://docs.gbif.org/sensitive-species-best-practices/master/en/',
+  },
+  CWM: {
+    title: 'Cassa and others 2008, re-identifying blurred addresses',
+    url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2526988/',
+  },
+  SNY: {
+    title: 'Snyder, Map Projections, USGS Professional Paper 1395',
+    url: 'https://pubs.usgs.gov/pp/1395/report.pdf',
+  },
+  DWC: { title: 'Darwin Core terms, TDWG', url: 'https://dwc.tdwg.org/terms/' },
+  DWT: { title: 'Darwin Core text guide, TDWG', url: 'https://dwc.tdwg.org/text/' },
+  SYM: {
+    title: 'Symbiota collection manager guide',
+    url: 'https://docs.symbiota.org/Collection_Manager_Guide/Data_Publishing/redacting_obscuring_data/',
+  },
+  ALA: {
+    title: 'Atlas of Living Australia, sensitive data tests',
+    url: 'https://raw.githubusercontent.com/AtlasOfLivingAustralia/sds/d3caedad9879268b716dc08473207daf98c91a43/src/test/java/au/org/ala/sds/util/GeneralisedLocationTest.java',
+  },
+  ALA2: {
+    title: 'Atlas of Living Australia, sensitive data tests',
+    url: 'https://raw.githubusercontent.com/AtlasOfLivingAustralia/sds/d3caedad9879268b716dc08473207daf98c91a43/src/test/java/au/org/ala/sds/GeneraliseTest.java',
+  },
+  INA: {
+    title: 'iNaturalist help',
+    url: 'https://help.inaturalist.org/en/support/solutions/articles/151000169938-what-is-geoprivacy-what-does-it-mean-for-an-observation-to-be-obscured-',
+  },
+  OBS: {
+    title: 'Distribution modelling study, PubMed Central',
+    url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12451486/',
+  },
+  RASD: {
+    title: 'Sensitive species treatment draft, TDWG',
+    url: 'https://github.com/tdwg/sensitive-species-extension',
+  },
+  CDP: {
+    title: 'Camtrap DP example package, TDWG',
+    url: 'https://github.com/tdwg/camtrap-dp/tree/main/example',
+  },
+  REPO: {
+    title: 'Data in this repository',
+    url: 'https://github.com/AnupKumarJha/stillhidden/tree/main/data',
+  },
+  CIPA: { title: 'Exif standard, CIPA', url: 'https://www.cipa.jp/e/std/std-sec.html' },
+  BDQ: {
+    title: 'Biodiversity data quality test file, TDWG',
+    url: 'https://raw.githubusercontent.com/tdwg/bdq/master/tg2/_review/docs/guide/implementers/TG2_test_validation_data.csv',
+  },
+  RFC: { title: 'RFC 5870, geo addresses', url: 'https://www.rfc-editor.org/rfc/rfc5870#section-6.2' },
+  OLC: {
+    title: 'Open Location Code test data, Google',
+    url: 'https://github.com/google/open-location-code/blob/main/test_data/decoding.csv',
+  },
+  NIST: {
+    title: 'SHA-256 examples, NIST FIPS 180-4',
+    url: 'https://csrc.nist.gov/projects/cryptographic-standards-and-guidelines/example-values',
+  },
+  WUTM: {
+    title: 'Wikipedia, Universal Transverse Mercator',
+    url: 'https://en.wikipedia.org/wiki/Universal_Transverse_Mercator_coordinate_system',
+  },
+  PAIR: { title: 'OEIS A091505, two points in a square', url: 'https://oeis.org/A091505' },
+  CENTRE: { title: 'OEIS A103712, from a point to the centre of a square', url: 'https://oeis.org/A103712' },
+  ISO: { title: 'Wikipedia, ISO 6709', url: 'https://en.wikipedia.org/wiki/ISO_6709' },
+  HASH: { title: 'Wikipedia, Geohash', url: 'https://en.wikipedia.org/wiki/Geohash' },
+  WMGRS: {
+    title: 'Wikipedia, Military Grid Reference System',
+    url: 'https://en.wikipedia.org/wiki/Military_Grid_Reference_System',
+  },
 };
 export const groups: Group[] = [];
 function add(
@@ -68,7 +118,7 @@ function add(
   required(groups.at(-1)).checks.push({
     id,
     claim,
-    source: { url: sources[key], title: key, where },
+    source: { ...sources[key], where },
     expected,
     tolerance,
     toleranceReason,
@@ -81,26 +131,26 @@ add(
   'geo-01',
   'One degree of rounding at the equator hides a place by this much',
   'GBP',
-  'GBP Table 3',
+  'Table 3',
   156904,
   1,
   '1 m: the table prints whole metres and mixes rounding up and to nearest',
   () => geo(0),
 );
-add('geo-02', 'and at 60\u00b0', 'GBP', 'GBP Table 3', 124605, 1, '1 m, same', () => geo(1));
-add('geo-03', 'A tenth of a degree at 30\u00b0', 'GBP', 'GBP Table 3', 14697, 1, '1 m, same', () => geo(2));
-add('geo-04', 'and near the pole', 'GBP', 'GBP Table 3', 11211, 1, '1 m, same', () => geo(3));
-add('geo-05', 'A hundredth at the equator', 'GBP', 'GBP Table 3', 1570, 1, '1 m, same', () => geo(4));
-add('geo-06', 'A hundredth at 60\u00b0', 'GBP', 'GBP Table 3', 1246, 1, '1 m, same', () => geo(5));
-add('geo-07', 'A thousandth at 30\u00b0', 'GBP', 'GBP Table 3', 147, 1, '1 m, same', () => geo(6));
-add('geo-08', 'One minute at the equator', 'GBP', 'GBP Table 3', 2615, 1, '1 m, same', () => geo(7));
-add('geo-09', 'A tenth of a minute at 60\u00b0', 'GBP', 'GBP Table 3', 208, 1, '1 m, same', () => geo(8));
-add('geo-10', 'One second at 30\u00b0', 'GBP', 'GBP Table 3', 41, 1, '1 m, same', () => geo(9));
+add('geo-02', 'and at 60\u00b0', 'GBP', 'Table 3', 124605, 1, '1 m, same', () => geo(1));
+add('geo-03', 'A tenth of a degree at 30\u00b0', 'GBP', 'Table 3', 14697, 1, '1 m, same', () => geo(2));
+add('geo-04', 'and near the pole', 'GBP', 'Table 3', 11211, 1, '1 m, same', () => geo(3));
+add('geo-05', 'A hundredth at the equator', 'GBP', 'Table 3', 1570, 1, '1 m, same', () => geo(4));
+add('geo-06', 'A hundredth at 60\u00b0', 'GBP', 'Table 3', 1246, 1, '1 m, same', () => geo(5));
+add('geo-07', 'A thousandth at 30\u00b0', 'GBP', 'Table 3', 147, 1, '1 m, same', () => geo(6));
+add('geo-08', 'One minute at the equator', 'GBP', 'Table 3', 2615, 1, '1 m, same', () => geo(7));
+add('geo-09', 'A tenth of a minute at 60\u00b0', 'GBP', 'Table 3', 208, 1, '1 m, same', () => geo(8));
+add('geo-10', 'One second at 30\u00b0', 'GBP', 'Table 3', 41, 1, '1 m, same', () => geo(9));
 add(
   'geo-11',
   "The guide's worked example",
   'GBP',
-  'GBP Example 4',
+  'Example 4',
   1.5568,
   5e-5,
   '0.00005 km: printed to 4 decimals',
@@ -110,7 +160,7 @@ add(
   'geo-12',
   'Half a degree near the tropics',
   'GBP',
-  'GBP Example 4',
+  'Example 4',
   77.87,
   0.005,
   '0.005 km: printed to 2 decimals',
@@ -120,40 +170,31 @@ add(
   'geo-13',
   'Transverse Mercator, east',
   'SNY',
-  'SNY p. 269 to 270',
+  'p. 269 to 270',
   127106.5,
   0.05,
   '0.05 m: printed to 0.1 m',
   () => geo(12),
 );
-add('geo-14', 'Transverse Mercator, north', 'SNY', 'SNY p. 269 to 270', 4484124.4, 0.05, '0.05 m, same', () =>
+add('geo-14', 'Transverse Mercator, north', 'SNY', 'p. 269 to 270', 4484124.4, 0.05, '0.05 m, same', () =>
   geo(13),
 );
 add(
   'geo-15',
   'A tower in Toronto, UTM east',
-  'Link014',
-  'https://en.wikipedia.org/wiki/Universal_Transverse_Mercator_coordinate_system, Locating a position',
+  'WUTM',
+  'Locating a position',
   630084,
   1,
   '1 m: whole metres, input to 0.1\u2033',
   () => geo(14),
 );
-add(
-  'geo-16',
-  'and north',
-  'Link015',
-  'https://en.wikipedia.org/wiki/Universal_Transverse_Mercator_coordinate_system, Locating a position',
-  4833438,
-  1,
-  '1 m, same',
-  () => geo(15),
-);
+add('geo-16', 'and north', 'WUTM', 'Locating a position', 4833438, 1, '1 m, same', () => geo(15));
 add(
   'geo-17',
   'Largest difference from PROJ over 200 places',
   'REPO',
-  'REPO, computed with PROJ 9.8.1',
+  'computed with PROJ 9.8.1',
   0,
   0.01,
   '0.01 m: the file has 3 decimals of easting and 7 of latitude',
@@ -163,7 +204,7 @@ add(
   'geo-18',
   'Largest difference from GeoTrans grid references',
   'REPO',
-  'REPO, computed with `mgrs`',
+  'computed with `mgrs`',
   0,
   0.75,
   "0.75 m: a 1 m square's centre is up to 0.71 m from its corner reading",
@@ -173,7 +214,7 @@ add(
   'geo-19',
   'Largest relative error against GeographicLib, 200 pairs',
   'REPO',
-  'REPO',
+  'crosscheck/geodesic.csv',
   0,
   0.0002,
   '0.0002: error of the mid-latitude formula at 100 km',
@@ -183,7 +224,7 @@ add(
   'geo-20',
   "The guide's London example, east",
   'GBP',
-  'GBP, UTM section',
+  'UTM section',
   699582,
   1,
   '1 m.',
@@ -194,7 +235,7 @@ add(
   'geo-21',
   'and its zone letter',
   'GBP',
-  'GBP, UTM section',
+  'UTM section',
   '30T',
   0,
   'exact.',
@@ -202,7 +243,7 @@ add(
   'Latitude 51.5\u00b0 N falls in band U.',
 );
 groups.push({ id: 'blur', title: 'Rules for blurring', about: 'Rules for blurring', checks: [] });
-add('blur-01', 'The four levels', 'CH', 'CH Table 7', '1, 0.1, 0.01, 0.001', 0, 'exact', () => blur(0));
+add('blur-01', 'The four levels', 'CH', 'Table 7', '1, 0.1, 0.01, 0.001', 0, 'exact', () => blur(0));
 add('blur-02', 'Withheld means empty', 'ALA', 'GeneralisedLocationTest.java', ', ', 0, 'exact', () =>
   blur(1),
 );
@@ -239,7 +280,7 @@ add(
   'blur-08',
   "iNaturalist's square covers about 500 km\u00b2",
   'INA',
-  'iNaturalist help, What is geoprivacy',
+  'What is geoprivacy',
   500,
   10,
   '10 km\u00b2: the page says "about". Ours is 492.4',
@@ -297,7 +338,7 @@ add(
   'avg-01',
   'Ten copies',
   'CWM',
-  'CWM Results',
+  'Results',
   0.2,
   0.05,
   '0.05 km: one decimal',
@@ -307,7 +348,7 @@ add(
   'avg-02',
   'Fifty copies',
   'CWM',
-  'CWM Results',
+  'Results',
   0.1,
   0.05,
   '0.05 km: one decimal. Ours 0.0976',
@@ -317,31 +358,23 @@ add(
   'avg-03',
   'A hundred copies are ten times closer',
   'CWM',
-  'CWM Discussion',
+  'Discussion',
   10,
   0,
   '0',
   () => (blurredAgain(1, 1000).aroundThePlace / blurredAgain(10, 1000).aroundThePlace) ** 2,
 );
-add(
-  'avg-04',
-  'Fifty copies, square offsets, "just under 0.1 km"',
-  'CWM',
-  'CWM Results',
-  true,
-  0,
-  'exact',
-  () =>
-    (() => {
-      const d = squareOffsets();
-      return d > 0.09 && d < 0.1;
-    })(),
+add('avg-04', 'Fifty copies, square offsets, "just under 0.1 km"', 'CWM', 'Results', true, 0, 'exact', () =>
+  (() => {
+    const d = squareOffsets();
+    return d > 0.09 && d < 0.1;
+  })(),
 );
 add(
   'avg-05',
   'Two random points in one square',
-  'Link24',
-  'https://oeis.org/A091505',
+  'PAIR',
+  'the constant, 0.5214',
   0.521405,
   0.001,
   '0.001: 400,000 draws give a standard error of 0.0004',
@@ -350,8 +383,8 @@ add(
 add(
   'avg-06',
   'Where averaging stops in a fixed square',
-  'Link25',
-  'https://oeis.org/A103712',
+  'CENTRE',
+  'the constant, 0.3826',
   0.382598,
   0.001,
   '0.001, same',
@@ -361,7 +394,7 @@ add(
   'avg-07',
   'Repeated points in one fixed square are not reported as shrinking',
   'REPO',
-  'REPO',
+  'an invented place, blurred again and again',
   0,
   0,
   'exact',
@@ -372,89 +405,61 @@ add(
   'txt-01',
   'Spaces instead of symbols',
   'DWC',
-  'DWC verbatimCoordinates',
+  'verbatimCoordinates',
   '-41.0983, -121.0928',
   0,
   'exact at 4 decimals',
   () => written(0, '41 05 54S 121 05 34W'),
 );
-add('txt-02', 'UTM', 'DWC', 'DWC; position from PROJ', '43.6422, -79.3882', 0, 'exact at 4 decimals', () =>
+add('txt-02', 'UTM', 'DWC', 'position from PROJ', '43.6422, -79.3882', 0, 'exact at 4 decimals', () =>
   written(1, '17T 630000 4833400'),
 );
 add(
   'txt-03',
   'One axis with d and quotes',
   'DWC',
-  'DWC verbatimLongitude',
+  'verbatimLongitude',
   '-121.1761',
   0,
   'exact at 4 decimals',
   () => written(2, '121d 10\' 34" W'),
 );
-add('txt-04', 'In words', 'BDQ', 'BDQ dataID 95', '-23.712, 140.500', 0, 'exact at 3 decimals', () =>
+add('txt-04', 'In words', 'BDQ', 'dataID 95', '-23.712, 140.500', 0, 'exact at 3 decimals', () =>
   written(3, '23 degrees 42.72 minutes south 140 degrees 30 minutes east'),
 );
 add(
   'txt-05',
   'Southern UTM coordinates with spaces',
   'BDQ',
-  'BDQ dataID 106, input only. Reference from PROJ 9.8.1, EPSG 32754',
+  'dataID 106, input only. Reference from PROJ 9.8.1, EPSG 32754',
   '-23.712, 139.92',
   0,
   'exact at the decimals printed',
   () => written(4, '54K 0390210 7377243'),
 );
-add('txt-06', 'Web address for a place', 'RFC', 'RFC 5870 section 6.2', '13.4125, 103.8667', 0, 'exact', () =>
+add('txt-06', 'Web address for a place', 'RFC', 'section 6.2', '13.4125, 103.8667', 0, 'exact', () =>
   written(5, 'geo:13.4125,103.8667'),
 );
-add(
-  'txt-07',
-  'ISO form',
-  'Link36',
-  'https://en.wikipedia.org/wiki/ISO_6709',
-  '27.5916, 86.5640',
-  0,
-  'exact',
-  () => written(6, '+27.5916+086.5640+8850CRSWGS_84/'),
+add('txt-07', 'ISO form', 'ISO', 'the Mount Everest example', '27.5916, 86.5640', 0, 'exact', () =>
+  written(6, '+27.5916+086.5640+8850CRSWGS_84/'),
 );
-add('txt-08', 'Polygon, longitude first', 'DWC', 'DWC footprintWKT', '20.5000, 10.5000', 0, 'exact', () =>
+add('txt-08', 'Polygon, longitude first', 'DWC', 'footprintWKT', '20.5000, 10.5000', 0, 'exact', () =>
   written(7, 'POLYGON ((10 20, 11 20, 11 21, 10 21, 10 20))'),
 );
-add(
-  'txt-09',
-  'Plus code',
-  'OLC',
-  'open-location-code decoding.csv',
-  '20.3701, 2.7822',
-  0,
-  'exact at 4 decimals',
-  () => written(8, '7FG49QCJ+2V'),
+add('txt-09', 'Plus code', 'OLC', 'decoding.csv', '20.3701, 2.7822', 0, 'exact at 4 decimals', () =>
+  written(8, '7FG49QCJ+2V'),
 );
-add(
-  'txt-10',
-  'Shorter Plus code',
-  'OLC',
-  'open-location-code decoding.csv',
-  '47.0001, 8.0001',
-  0,
-  'exact at 4 decimals',
-  () => written(9, '8FVC2222+22'),
+add('txt-10', 'Shorter Plus code', 'OLC', 'decoding.csv', '47.0001, 8.0001', 0, 'exact at 4 decimals', () =>
+  written(9, '8FVC2222+22'),
 );
-add(
-  'txt-11',
-  'Geohash',
-  'Link310',
-  'https://en.wikipedia.org/wiki/Geohash',
-  '42.605, -5.603',
-  0,
-  'exact at 3 decimals',
-  () => written(10, 'geohash: ezs42'),
+add('txt-11', 'Geohash', 'HASH', 'the ezs42 example', '42.605, -5.603', 0, 'exact at 3 decimals', () =>
+  written(10, 'geohash: ezs42'),
 );
 add(
   'txt-12',
   'Military grid',
-  'Link311',
-  'https://en.wikipedia.org/wiki/Military_Grid_Reference_System',
+  'WMGRS',
+  'the 4QFJ example',
   '21.4098, -157.9161',
   0,
   'exact at 4 decimals',
@@ -464,48 +469,34 @@ add(
   'txt-13',
   'Twelve weights, times, codes and descriptions yield no coordinate pair',
   'REPO',
-  'REPO',
+  'invented phrases, src/proof/reference.ts',
   0,
   0,
   'exact',
   () => written(12, 'examples in reference.ts'),
 );
-add('txt-14', 'Direction words', 'GBP', 'GBP section 3.4.5', '45, 22.5, 11.25', 0, 'exact', () =>
+add('txt-14', 'Direction words', 'GBP', 'section 3.4.5', '45, 22.5, 11.25', 0, 'exact', () =>
   written(13, 'N, NE, NNE'),
 );
-add(
-  'txt-15',
-  '"10 km NE"',
-  'GBP',
-  'GBP Table 4 and section 3.4.5',
-  3.9,
-  0.005,
-  '0.005 km: two decimals',
-  () => written(14, '10 km, NE'),
+add('txt-15', '"10 km NE"', 'GBP', 'Table 4 and section 3.4.5', 3.9, 0.005, '0.005 km: two decimals', () =>
+  written(14, '10 km, NE'),
 );
 add(
   'txt-16',
   '"8 km E and 6 km N"',
   'GBP',
-  'GBP orthogonal example',
+  'orthogonal example',
   // biome-ignore lint/suspicious/noApproximativeNumericConstant: the source prints three decimals
   0.707,
   0.0005,
   '0.0005 km: three decimals',
   () => written(15, 'both'),
 );
-add('txt-17', 'How exact is a written distance', 'GBP', 'GBP Table 5', 14, 0, 'exact', () =>
+add('txt-17', 'How exact is a written distance', 'GBP', 'Table 5', 14, 0, 'exact', () =>
   written(16, '14 values from 10.1 km to 2000 m'),
 );
-add(
-  'txt-18',
-  'A real locality from the standard',
-  'DWC',
-  'DWC verbatimLocality',
-  '25 km, NNE',
-  0,
-  'exact',
-  () => written(17, '25 km NNE Bariloche por R. Nac. 237'),
+add('txt-18', 'A real locality from the standard', 'DWC', 'verbatimLocality', '25 km, NNE', 0, 'exact', () =>
+  written(17, '25 km NNE Bariloche por R. Nac. 237'),
 );
 groups.push({ id: 'pho', title: 'Photographs', about: 'Photographs', checks: [] });
 add(
@@ -739,7 +730,7 @@ add(
   'fmt-01',
   'Defaults of a Darwin Core Archive',
   'DWT',
-  'DWT, attribute table',
+  'attribute table',
   ',|\\n|"|utf-8|0',
   0,
   'Exact comparison',
@@ -749,7 +740,7 @@ add(
   'fmt-02',
   'A default species applies to both rows',
   'DWT',
-  'DWT, field element',
+  'field element',
   2,
   0,
   'Exact comparison',
@@ -759,7 +750,7 @@ add(
   'fmt-03',
   'Every tested treatment and reason IRI matches the draft vocabulary',
   'RASD',
-  'RASD vocabulary v0.3',
+  'vocabulary v0.3',
   0,
   0,
   'Exact comparison',
@@ -769,7 +760,7 @@ add(
   'fmt-04',
   "The note has the draft's 16 columns in order",
   'RASD',
-  'RASD schema draft v0.2',
+  'schema draft v0.2',
   'treatmentID,treatmentField,verbatimTreatmentReason,treatmentReason,treatmentReasonIRI,treatmentReasonSource,treatmentType,verbatimTreatmentType,treatmentTypeIRI,treatmentTypeSource,treatmentDescription,treatmentStartDate,treatmentEndDate,treatmentOrganization,treatmentOrganizationID,treatmentInEffect',
   0,
   'Exact comparison',
@@ -779,20 +770,27 @@ add(
   'fmt-05',
   'SHA-256',
   'NIST',
-  'NIST FIPS 180-4 example, https://csrc.nist.gov/projects/cryptographic-standards-and-guidelines/example-values',
+  'one-block message abc',
   'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
   0,
   'Exact comparison',
   () => formats(4),
 );
-add('cam-01', 'Observations in the trimmed example package', 'CDP', 'CDP', 495, 0, 'Exact comparison', () =>
-  formats(5),
+add(
+  'cam-01',
+  'Observations in the trimmed example package',
+  'CDP',
+  'observations.csv',
+  495,
+  0,
+  'Exact comparison',
+  () => formats(5),
 );
 add(
   'cam-02',
   'All 12 polecat observations are tied to one deployment',
   'CDP',
-  'CDP',
+  'observations.csv',
   1,
   0,
   'Exact comparison',
@@ -802,7 +800,7 @@ add(
   'cam-03',
   'With the polecat blurred, the deployment gives it away in all 12',
   'CDP',
-  'CDP',
+  'observations.csv, blurred for this test',
   12,
   0,
   'Exact comparison',
@@ -812,7 +810,7 @@ add(
   'cam-04',
   'After plan 4 the package holds none, and the note counts 12',
   'CDP',
-  'CDP',
+  'observations.csv, blurred for this test',
   '0 / 12',
   0,
   'Exact comparison',

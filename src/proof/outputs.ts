@@ -72,14 +72,14 @@ export function formats(i: number) {
       ].map((term) => `http://rs.gbif.org/vocabulary/dwc/rasd/${term}`),
     );
     const log = new Map((Object.keys(types) as Change[]).map((change) => [change, new Set(['a'])] as const));
-    const records = parse(new TextDecoder().decode(required(note(log)[0]).bytes), ',').slice(1);
+    const records = parse(new TextDecoder().decode(required(note(log, new Map())[0]).bytes), ',').slice(1);
     const emitted = records.flatMap((row) => [row[4], row[8]]);
     const { survey } = planted(101, 'all', 6);
     for (const f of checkSurvey(survey, { sensitive: ['hidden'], level: 0.1 }).findings)
       if (f.leakType) emitted.push(f.leakType.iri);
     return emitted.filter((k) => !k || !terms.has(k)).length;
   }
-  if (i === 3) return new TextDecoder().decode(required(note(new Map())[0]).bytes).trim();
+  if (i === 3) return new TextDecoder().decode(required(note(new Map(), new Map())[0]).bytes).trim();
   if (i === 4) return hash('abc');
   const s = openSurvey(Object.entries(cam).map(([n, t]) => fileOf(n, t))),
     f = state(s),
