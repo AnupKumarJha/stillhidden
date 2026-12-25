@@ -8,6 +8,8 @@ This version prioritizes a local release review. It deliberately excludes datase
 - Test with more consented, non-sensitive collections including herbaria and marine surveys. Measure text, older-copy, locality and photo false negatives against independent examples.
 - Validate repaired Camtrap and Darwin Core packages against full external schemas. Preserve more optional resources and custom delimiters, handle complex joins and identifier migration, and produce a field-by-field treatment history.
 - Compare merged older records against the present conservative older-link warning. Improve mixed-precision surveys, duplicate IDs, global wraparound, fixed-grid recognition and review of year-only estimates.
+- Read metres with a thousands mark and run-together degrees in notes, and a second position split over columns in extension tables.
+- Offer a repair for selected rows whose dates cannot be read, instead of an inconclusive recheck.
 - Extend the repair cost comparison to alternative combinations of fields. The release uses ordered edits and rechecks rather than exhaustive optimization.
 - Add a richer original-data review for trusted environments if a design resists probing. No plan to publish inferred points.
 - Improve command-line spelling suggestions, folder selection, archive warnings, report pagination and export choices. Measure large checks on physical mid-range phones and low-memory computers.

@@ -4,7 +4,7 @@ Still Hidden helps biodiversity data managers check whether other records, photo
 
 [Open Still Hidden](https://stillhidden.vercel.app/) · [Run the comparisons](https://stillhidden.vercel.app/proof) · [Español](https://stillhidden.vercel.app/?lang=es)
 
-![A camera-trap example. Turning on the time brings the estimated distance down to 1.3 km.](docs/survey.png)
+![A camera-trap example. The station brings the distance from 1.3 km down to 310 m. A small ring shows that it began at 9.8 km.](docs/survey.png)
 
 Version 0.1.0 · 25 December 2026 · [Source code](https://github.com/AnupKumarJha/stillhidden)
 
@@ -71,7 +71,7 @@ The London projection example differs in easting and band. A simple uniform-cell
 
 ## Limits and misuse
 
-You decide what is sensitive locally. Extinction risk alone does not answer that question. These checks miss clues in pictures, terrain, place names and knowledge outside the file. A distance can be an estimate or a stated uncertainty. A dash means no distance is available. The checker can flag a clue without measuring it. Review missing checks and have someone who knows the place review the file. Earlier copies may need to be withdrawn.
+You decide what is sensitive locally. Extinction risk alone does not answer that question. These checks miss clues in pictures, terrain, place names and knowledge outside the file. A distance can be an estimate or a stated uncertainty. The checker can flag a clue without measuring it, and says why no distance is given. Dates it could not read make the result inconclusive. Review missing checks and have someone who knows the place review the file. Earlier copies may need to be withdrawn.
 
 Reports identify fields and row numbers. They exclude inferred positions and helper identities. A repaired survey can still contain open records and needs a separate disclosure review. Clearing the page releases its working copies and download links. Originals and files you saved remain on disk. Private-original distance feedback is disabled in the public interface because even group medians act as a ranging oracle under repeated probing. Do not post real records in issues. See [limits](docs/LIMITS.md), [misuse and private reporting](docs/MISUSE.md) and [security](SECURITY.md).
 

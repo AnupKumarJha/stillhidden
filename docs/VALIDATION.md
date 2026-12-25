@@ -1,6 +1,6 @@
 # What we measured
 
-Run `npm ci && npm run verify`. The [register](../src/proof/checks.ts) fixes inputs, sources and tolerances. The browser, tests and CLI share these comparisons. The [source inventory](../data/SOURCES.md) covers files and licences. After building, `npm run proof -- --json` writes all results to `docs/proof-results.json`. There are 107 comparisons, 103 matches, four differences and no unexpected failures. These are heterogeneous checks, not a percentage accuracy score.
+Run `npm ci && npm run verify`. The [register](../src/proof/checks.ts) fixes inputs, sources and tolerances. The browser, tests and CLI share these comparisons. The [source inventory](../data/SOURCES.md) covers files and licences. After building, `npm run proof -- --json` writes all results to `docs/proof-results.json`. There are 116 comparisons, 112 matches, four differences and no unexpected failures. These are heterogeneous checks, not a percentage accuracy score.
 
 ## Published disagreements
 
@@ -45,12 +45,12 @@ Run `npm run bench` to regenerate [the full counts and repair table](benchmark.j
 | Planted         | Total | Hits | Missed | Half | Nine |
 | --------------- | ----: | ---: | -----: | ---: | ---: |
 | none            |   874 |    0 |      0 |    0 |    0 |
-| locationID      |   874 |  795 |      0 |  359 |  700 |
-| eventID         |   874 |  845 |      0 |  383 |  713 |
-| parentEventID   |   874 |  800 |     53 |  341 |  673 |
-| habitat         |   874 |  665 |      0 |  290 |  581 |
-| locality        |   874 |  795 |      0 |  359 |  700 |
-| custom          |   874 |  665 |      0 |  290 |  581 |
+| locationID      |   874 |  874 |      0 |  397 |  770 |
+| eventID         |   874 |  874 |      0 |  395 |  735 |
+| parentEventID   |   874 |  803 |     53 |  342 |  676 |
+| habitat         |   874 |  874 |      0 |  397 |  770 |
+| locality        |   874 |  874 |      0 |  397 |  770 |
+| custom          |   874 |  874 |      0 |  397 |  770 |
 | recordNumber    |   874 |  859 |      4 |  432 |  768 |
 | associatedMedia |   874 |  859 |      4 |  432 |  768 |
 | eventDate       |   874 |  866 |      0 |  447 |  783 |
@@ -60,13 +60,23 @@ Run `npm run bench` to regenerate [the full counts and repair table](benchmark.j
 
 On unlinked controls the surroundings check still flagged 252 of 874, including 19 guesses worse than the grid. A narrow cluster can give a useful clue in the absence of a relationship. The earlier prototype missed roughly one guess in six in the month test and one in twenty in the surroundings test. Use the current counts above for this release.
 
+## Small surveys and everyday spreadsheets
+
+The benchmark above has enough open rows to measure every link. Many real files do not, and an earlier version of this tool said nothing about them. It passed a hidden orchid that shared its event with one open bird, and a remote station with two open rows. The `day` checks now cover that gap with invented files. Seven columns that name a site or an event, each with one, two or three open companions, in a file of single visits and in one with repeated visits, make 42 surveys. All 42 are reported under the right column, and none keeps a link after **Cut the links**. A link seen in too few rows to measure is reported as a narrowing, without a distance.
+
+The same demonstration survey is rewritten with twelve spellings of its dates, among them Excel's AM/PM, `a. m.`, two-digit years, dots, `0412`, `4h12` and day fractions. All twelve give the finding that ISO dates give. When a date cannot be read, the result is inconclusive and says so. Ten pairs of headings for a second position, side by side and with a column between them, are found and removed in all 20 files.
+
+`blur-12` compares the uncertainty written for a square with 200 distances from its centre to its corners by GeographicLib. No corner lies outside. An earlier version measured the half-diagonal at the middle of the square and could understate it, by 98 m in 66 km in the worst case found.
+
+The tests also plant a case on each side of the thresholds for a leak, a narrowing, a cluster and the twelve-hour window, and check that each file's own dates decide between day first and month first.
+
 ## Where the evidence is thin
 
-The common species come from contributors who released observations under CC0 and often walk in towns and parks. Trapping grids, herbaria and marine surveys may behave differently. Estimates were tested on common species and inventions, never on a real sensitive species. Written places, JPEG metadata, locality wording and older copies have planted tests but no real-world miss rate. Spanish and Portuguese directions were tried on invented examples. The Symbiota planting checks field detection, not a measured rate on every kind of collection. No domain expert has reviewed the tool.
+The common species come from contributors who released observations under CC0 and often walk in towns and parks. Trapping grids, herbaria and marine surveys may behave differently. Estimates were tested on common species and inventions, never on a real sensitive species. Written places, JPEG metadata, locality wording and older copies have planted tests but no real-world miss rate. The headings, dates and note formats are invented examples of common habits. Others exist. Spanish and Portuguese directions were tried on invented examples. The Symbiota planting checks field detection, not a measured rate on every kind of collection. No domain expert has reviewed the tool.
 
 ## Local timing
 
-After the build, run `node scripts/performance.mjs`. One laptop run of the regular invented station layout took 1.53 s for 20,000 rows and 11.43 s for 200,000 rows including 8,000 marked rows. These figures include parsing and checking, exclude repairs, and depend on hardware and distribution. Physical phone performance has not been established.
+After the build, run `node scripts/performance.mjs`. One laptop run of the regular invented station layout took 0.78 s for 20,000 rows and 6.27 s for 200,000 rows including 8,000 marked rows. These figures include parsing and checking, exclude repairs, and depend on hardware and distribution. Physical phone performance has not been established.
 
 ## Local misuse exercise
 
