@@ -427,3 +427,14 @@ describe('reporting incomplete evidence', () => {
     expect(planRepairs(s, opts).every((p) => !p.reachesLevel)).toBe(true);
   });
 });
+
+it('does not infer a tight cluster from copies of the same coarse grid cell', () => {
+  const s = table(
+    [
+      'species,lat,lon,accuracy',
+      'hidden,-12.4,-118.7,8000',
+      ...Array.from({ length: 8 }, () => 'open,-12.4,-118.7,8000'),
+    ].join('\n'),
+  );
+  expect(checkSurvey(s, o).findings.some((f) => f.reason === 'surroundings')).toBe(false);
+});

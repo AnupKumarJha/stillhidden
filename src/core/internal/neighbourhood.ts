@@ -94,9 +94,13 @@ export function neighbourhood(hidden: Row[], open: Row[], side: number, out: Evi
       const sample = thin(js, 200),
         p = centre(sample),
         errors = sample.map((j) => between(p, required(j.p)));
+      // Several rows rounded to one cell have zero observed spread.
+      // The written axes bound what the group can tell us, even with
+      // no reported uncertainty. Never emit this local statistic.
+      const resolution = Math.max(1, med(sample.map((j) => j.precision / 2)));
       stats = {
-        w: Math.max(1, med(errors)),
-        nine: Math.max(1, pct(errors, 0.9)),
+        w: Math.max(resolution, med(errors)),
+        nine: Math.max(resolution, pct(errors, 0.9)),
         q: pct(errors, 0.75),
         p,
       };
