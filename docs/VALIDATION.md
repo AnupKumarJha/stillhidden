@@ -68,7 +68,7 @@ The same demonstration survey is rewritten with twelve spellings of its dates, a
 
 `blur-12` compares the uncertainty written for a square with 200 distances from its centre to its corners by GeographicLib. No corner lies outside. An earlier version measured the half-diagonal at the middle of the square and could understate it, by 98 m in 66 km in the worst case found.
 
-The tests also plant a case on each side of the thresholds for a leak, a narrowing, a cluster and the twelve-hour window, and check that each file's own dates decide between day first and month first.
+The tests also plant a case on each side of the thresholds for a leak, a narrowing, a cluster and the twelve-hour window, and check that each file's own dates decide between day first and month first. [Another set](../tests/notation.test.ts) repairs decimal-comma and decimal-point files with every plan, against a private original and against an older copy, and checks that no coordinate or uncertainty changes its mark and that the byte-order mark survives. The command-line test repeats this on a saved file.
 
 ## Where the evidence is thin
 

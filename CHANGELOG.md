@@ -10,5 +10,6 @@
 - Report a station, event or photograph shared with a single open row, and name that column even when other rows crowd around it.
 - Read dates with AM/PM, two-digit years, dots and separate time columns. Say so when a date cannot be read.
 - Find a second position under everyday headings such as Este and Norte, in metres without a zone, and in encoded map links.
+- Write repaired coordinates with the decimal mark the file already uses, and keep the UTF-8 mark that Excel needs to show accents.
 - State an uncertainty that covers every corner of the published square.
 - Reproduce 116 comparisons on the [Proof page](https://stillhidden.vercel.app/proof). The [validation report](docs/VALIDATION.md) explains the four differences and the limits of the evidence.
