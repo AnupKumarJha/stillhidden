@@ -5,50 +5,116 @@ import {
   type OpenOptions,
   type Problem,
 } from '../../types.ts';
+import { axis, digits } from '../coordinates.ts';
 import { required } from '../required.ts';
 export const aliases: Record<ColumnRole, string> = {
   occurrenceID: 'id recordid observationid idregistro codigo',
   scientificName: 'species taxon especie nombrecientifico nomecientifico verbatimscientificname',
   decimalLatitude: 'lat latitude latitud y',
   decimalLongitude: 'lon long lng longitude longitud x',
-  coordinateUncertaintyInMeters: 'uncertainty accuracy incertidumbre precisionm coordinateuncertainty',
+  coordinateUncertaintyInMeters:
+    'uncertainty accuracy incertidumbre precision exactitud coordinateuncertainty incertidumbrecoordenadas incerteza',
   eventDate: 'date datetime observedon fecha data timestamp eventstart',
-  eventTime: 'time hora timeobservedat',
-  recordedBy: 'observer recorder collector userlogin observador colector coletor',
-  recordNumber: 'collectornumber fieldnumber numerocolecta',
+  eventTime: 'time hora timeobservedat horainicio starttime',
+  recordedBy:
+    'observer recorder collector userlogin observador colector coletor recolector recolectores colectores coletores observadores recolectadopor registradopor',
+  recordNumber: 'collectornumber fieldnumber numerocolecta numerodecolecta numerodecolector numerodecampo',
+  catalogNumber:
+    'catalog catalogue catalogo catalogno cataloguenumber numerodecatalogo numerocatalogo nodecatalogo nocatalogo ncatalogo',
   associatedMedia: 'photo image filename filepath foto archivo',
-  eventID: '',
+  eventID: 'evento idevento',
   parentEventID: '',
-  locationID: 'station estacion estacao sitio site',
+  locationID:
+    'station estacion estacao sitio site stationid siteid idestacion camera cameraid camara trap trapid trampa transect transecto',
   deploymentID: '',
   organismID: '',
   locality: 'localidad lugar',
   verbatimLocality: '',
   habitat: '',
+  occurrenceRemarks: 'remarks notes note comments observaciones notas comentarios observacoes',
 };
 export const normal = (s: string) =>
   s
     .normalize('NFD')
-    .replace(/^.*[/:#]|[\s_]|\p{M}/gu, '')
+    // A unit in brackets describes the column. It is not part of its name.
+    .replace(/\s*[([][^)\]]*[)\]]\s*$/, '')
+    .replace(/^.*[/:#]|[\s_.°º]|\p{M}/gu, '')
     .toLowerCase();
 const names = new Map<string, string>();
 for (const [key, list] of Object.entries(aliases))
   for (const name of [normal(key), ...list.split(' ').filter(Boolean)]) names.set(name, key);
-for (const key of 'coreid year month day startDayOfYear endDayOfYear informationWithheld dataGeneralizations verbatimEventDate minimumElevationInMeters maximumElevationInMeters verbatimElevation catalogNumber mediaID fileName filePath eventEnd'.split(
+for (const key of 'coreid year month day startDayOfYear endDayOfYear informationWithheld dataGeneralizations verbatimEventDate minimumElevationInMeters maximumElevationInMeters verbatimElevation mediaID fileName filePath eventEnd'.split(
   ' ',
 ))
   if (!names.has(normal(key))) names.set(normal(key), key);
-export function secondaryAxis(table: Table, i: number) {
-  const h = normal(required(table.headers[i]).replace(/ \(\d+\)$/, ''));
-  const role = names.get(h);
-  return (
-    role === 'decimalLatitude' ||
-    role === 'decimalLongitude' ||
-    /^(verbatim|original|private|exact|true|gps|raw)(?:decimal)?(lat|lon|lng|latitude|longitude|latitud|longitud)$/.test(
-      h,
+const words = (header: string) =>
+  header
+    .replace(/ \(\d+\)$/, '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+const latitudeWord = /^(?:lat|latitude|latitud)$/;
+/**
+ * Does this heading name one half of a position, and does the cell look like it?
+ * Museums keep the field reading beside the blurred one under many names, often
+ * in metres. The heading decides, wherever the column sits. The number is only
+ * asked whether it has the size of a coordinate, never whether it agrees.
+ */
+export function holdsPosition(table: Table, i: number, text: string) {
+  const header = required(table.headers[i]),
+    list = words(header),
+    joined = list.join('');
+  if (
+    list.some((w) =>
+      /^(?:uncertainty|precision|accuracy|error|incertidumbre|exactitud|bbox|pixel|pixels|image|datum)$/.test(
+        w,
+      ),
     )
-  );
+  )
+    return false;
+  const plain = digits(text).trim();
+  // 601 865,40 and 601,865.40 are both six digits of metres.
+  const bare = /^\d{1,3}(?:[.,\s]\d{3})+(?:[.,]\d+)?$/.test(plain)
+    ? plain.replace(/[.,\s](?=\d{3}(?!\d))/g, '')
+    : plain;
+  const metric = /^\d{4,8}(?:[.,]\d+)?\s*(?:m\.?)?\s*[a-z]?$/i.test(bare);
+  const angle = Number.isFinite(axis(plain)) && Math.abs(axis(plain)) <= 180;
+  const latitude = list.some((w) => latitudeWord.test(w)),
+    // "long" also measures tails. It needs a latitude beside it.
+    longitude =
+      list.some((w) => /^(?:lon|lng|longitude|longitud)$/.test(w)) ||
+      (list.includes('long') &&
+        table.headers.some((h, j) => j !== i && words(h).some((w) => latitudeWord.test(w))));
+  if (
+    latitude ||
+    longitude ||
+    /^(?:verbatim|original|private|exact|true|gps|raw|decimal)*(?:lat|lon|lng|long)(?:itude|itud)?(?:deg|dec|min|sec|dd|dms|gps|wgs|real|exacta?|original)*$/.test(
+      joined,
+    )
+  )
+    return angle || metric || /\d/.test(plain);
+  if (
+    /(?:easting|northing)|^(?:este|norte|leste)|^utm(?:x|y|e|n|este|norte)?$/.test(joined) ||
+    list.includes('utm')
+  )
+    return metric;
+  if (
+    /^(?:x|y)$|^(?:coord|coords|coordenada|coordinate|point|punto|pos|gps|geo)(?:x|y|[nsewo]|este|norte)$|^(?:x|y)(?:coord|coordenada|coordinate|gps|utm)$/.test(
+      joined,
+    )
+  )
+    return (
+      /^\d{5,8}(?:[.,]\d+)?$/.test(bare) ||
+      /^\d{1,3}[\s°º:]\s*\d{1,2}(?:[.,]\d+)?/.test(plain) ||
+      (/[.,]\d{3,}$/.test(plain) && angle && Math.abs(axis(plain)) > 1)
+    );
+  return false;
 }
+/** A second file may lack a column the user chose in the first. */
+export type ReadOptions = OpenOptions & { lenient?: boolean };
 export function decode(bytes: Uint8Array, problems: Problem[], enc?: string) {
   const label =
     bytes[0] === 255 && bytes[1] === 254
@@ -118,7 +184,7 @@ export type Table = {
   meta?: Meta;
   skip: string[][];
 };
-export function readTable(file: InputFile, problems: Problem[], opts: OpenOptions = {}, meta?: Meta): Table {
+export function readTable(file: InputFile, problems: Problem[], opts: ReadOptions = {}, meta?: Meta): Table {
   const { text, encoding } = decode(file.bytes, problems, meta?.enc);
   const t = text.replace(/^(?:[ \t]*\r?\n|\r)+/, '').replace(/^sep=.[\r\n]+/i, '');
   const score = (s: string) => {
@@ -164,22 +230,32 @@ export function readTable(file: InputFile, problems: Problem[], opts: OpenOption
       headers.push(key);
       for (const r of rows) r.push(v);
     }
-  for (const [role, name] of Object.entries(opts.columns ?? {}))
+  const chosen = Object.fromEntries(
+    Object.entries(opts.columns ?? {}).filter(([, name]) => !opts.lenient || headers.includes(name)),
+  );
+  for (const [role, name] of Object.entries(chosen))
     if (!Object.hasOwn(aliases, role) || (name && !headers.includes(name))) throw new InputProblem('option');
   const seen = new Map<string, number>();
-  const assigned = new Set<string>();
-  const keys = headers.map((raw, i) => {
+  headers.forEach((raw, i) => {
     const h = raw.trim() || `column ${i + 1}`,
       n = (seen.get(h) ?? 0) + 1;
     seen.set(h, n);
     headers[i] = n === 1 ? h : `${h} (${n})`;
-    const role = Object.entries(opts.columns ?? {}).find(([, v]) => v === headers[i])?.[0];
-    const auto = names.get(normal(h));
-    const key = role || (auto && !Object.hasOwn(opts.columns ?? {}, auto) ? auto : undefined);
-    if (!key || assigned.has(key)) return `field${i + 1}`;
-    assigned.add(key);
-    return key;
   });
+  // The standard name wins over an everyday one, whichever comes first in the
+  // file. X and Y rank last: beside a latitude they usually hold metres.
+  const best = new Map<string, { i: number; rank: number }>();
+  headers.forEach((h, i) => {
+    const role = Object.entries(chosen).find(([, v]) => v === h)?.[0],
+      n = normal(h),
+      auto = names.get(n),
+      key = role ?? (auto && !Object.hasOwn(chosen, auto) ? auto : undefined);
+    if (!key) return;
+    const rank = role ? -1 : n === normal(key) ? 0 : /^[xy]$/.test(n) ? 2 : 1;
+    if (rank < (best.get(key)?.rank ?? Infinity)) best.set(key, { i, rank });
+  });
+  const taken = new Map([...best].map(([key, { i }]) => [i, key]));
+  const keys = headers.map((_, i) => taken.get(i) ?? `field${i + 1}`);
   if (
     !meta &&
     rows.length > 2 &&

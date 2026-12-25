@@ -338,8 +338,9 @@ it('withholds adjacent unlabeled high-precision axes without exposing their valu
 });
 
 it('an uncertainty tag on any one open row cannot identify which record helped', () => {
-  const results = new Set<string>();
   for (const tag of [21, 47, 143, 1600, 9000]) {
+    // Moving the same tag from one open row to the other must change nothing.
+    const results = new Set<string>();
     for (const selected of [false, true]) {
       const s = api.openSurvey([
         fileOf(
@@ -371,8 +372,8 @@ it('an uncertainty tag on any one open row cannot identify which record helped',
         ]),
       );
     }
+    expect(results.size).toBe(1);
   }
-  expect(results.size).toBe(1);
 });
 
 it('detects and removes GeoJSON and separate axes without depending on longitude range', () => {

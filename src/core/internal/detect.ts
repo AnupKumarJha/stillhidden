@@ -1,12 +1,12 @@
 import { axis, digits, hasGeography, scan } from './coordinates.ts';
-import { diagonal, type Point, typical } from './geo.ts';
+import { between, diagonal, med, type Point, typical } from './geo.ts';
 import type { Evidence } from './links.ts';
 import { offset } from './locality.ts';
-import { group } from './neighbourhood.ts';
+import { group, thin } from './neighbourhood.ts';
 import { base } from './read/archive.ts';
 import type { Row, State } from './read/survey.ts';
 import { get, usable, width } from './read/survey.ts';
-import { secondaryAxis } from './read/table.ts';
+import { holdsPosition } from './read/table.ts';
 import { required } from './required.ts';
 export const coords = ['decimalLatitude', 'decimalLongitude'];
 export function value(f: State, r: Row, k: string) {
@@ -28,10 +28,32 @@ export function match(f: State, other: State) {
   }
   return match;
 }
+const steps = [1, 0.5, 0.25, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001];
+/** Points rounded once to a shared grid say nothing about each other. Only a second, different blur does. */
+function rounded(pts: Point[], blur: number) {
+  const on = (x: number, c: number) => Math.abs(x / c - Math.round(x / c)) < 1e-6;
+  return steps.some(
+    (c) => c >= 0.6 * blur && [0, c / 2].some((shift) => pts.every((p) => p.every((x) => on(x - shift, c)))),
+  );
+}
 // Detect a repeat without computing a centre or an overlap for an upload.
 // Those calculations depend on the candidate points and are confined to the invented demo.
-function repeated(rows: Row[]) {
-  const pts = rows.flatMap((r) => (r.p ? [r.p] : []));
+function repeated(all: Row[], blur: number, known: boolean, same: boolean) {
+  const sited = thin(
+      all.filter((r) => r.p),
+      200,
+    ),
+    reach = (r: Row) => r.u || r.precision,
+    // Two blurs of one place must overlap. Farther apart, they are two places.
+    meets = (a: Row, b: Row) => between(required(a.p), required(b.p)) <= reach(a) + reach(b);
+  const groups = sited.map((a) => sited.filter((b) => meets(a, b)));
+  // One occurrence is one place, whatever the circles say.
+  const rows = same ? sited : groups.reduce((a, b) => (b.length > a.length ? b : a), []);
+  // A shared collector or project is not a place. A named site with one stray
+  // row still is.
+  if (rows.length < sited.length && !known) return false;
+  const pts = rows.map((r) => required(r.p));
+  if (rounded(pts, Math.min(blur, med(rows.map((r) => r.side)) || blur))) return false;
   const n = new Set(pts.map((p) => p.join('/'))).size;
   if (n < 2) return false;
   return (
@@ -159,19 +181,18 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
       if (
         next &&
         nextKey &&
-        /^field\d+$/.test(key) &&
-        /^field\d+$/.test(nextKey) &&
+        [key, nextKey].every((k) => /^(?:field\d+|occurrenceRemarks)$/.test(k)) &&
         [text, next].every((v) => /^[+-]?\d{1,3}[.,]\d{3,}$/.test(digits(v.trim()))) &&
         Math.min(Math.abs(axis(text)), Math.abs(axis(next))) <= 90 &&
         Math.max(Math.abs(axis(text)), Math.abs(axis(next))) <= 180 &&
-        !secondaryAxis(f.main, i) &&
-        !secondaryAxis(f.main, i + 1)
+        !holdsPosition(f.main, i, text) &&
+        !holdsPosition(f.main, i + 1, next)
       )
         add(1, 'written', [key, nextKey], 'cut');
       if (!coords.includes(key) && /[\d०-९٠-٩۰-۹]/.test(text)) {
         // A geographic consistency test doubles as a yes/no probe. A location
         // outside the stated blur can also be the very clue we need to remove.
-        if (secondaryAxis(f.main, i) && usable(text)) add(1, 'written', [key], 'cut');
+        if (usable(text) && holdsPosition(f.main, i, text)) add(1, 'written', [key], 'cut');
         else if (scan(text).length) add(1, 'written', [key], 'redact');
         const loc = offset(digits(text));
         if (loc) add(6, 'offset', [key], 'cut', loc.half, undefined, loc.half <= 0.5 * g ? 'leak' : 'look');
@@ -208,7 +229,7 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
         list.every((r) => /fixed square|fixed grid/i.test(val(r, 'dataGeneralizations')))
       )
         continue;
-      if (repeated(list))
+      if (repeated(list, level, !/^field/.test(key), key === 'occurrenceID'))
         for (const row of list)
           out.push({
             row,
@@ -223,8 +244,8 @@ export function inspect(f: State, hidden: Row[], open: Row[], level: number, out
   }
   for (const [name, pic] of f.pictures) {
     const hit = scan(name)[0],
-      p = pic.point ?? (hit ? ([hit.lat, hit.lon] as Point) : undefined);
-    if (!p) continue;
+      p = pic.point ?? (hit && Number.isFinite(hit.lat) ? ([hit.lat, hit.lon] as Point) : undefined);
+    if (!p && !hit) continue;
     const rows = pics.get(name),
       loose = !!f.rows.length && !rows;
     for (const row of rows ?? [null])

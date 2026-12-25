@@ -63,8 +63,7 @@ export function neighbourhood(hidden: Row[], open: Row[], side: number, out: Evi
     }
     return found;
   }
-  const floor = new Map<Row, number>(),
-    trials = thin(open, 600);
+  const floor = new Map<Row, number>();
   const base = (r: Row) => typical(r.p?.[0] ?? 20, side);
   function baseline(r: Row) {
     const cached = floor.get(r);
@@ -124,5 +123,5 @@ export function neighbourhood(hidden: Row[], open: Row[], side: number, out: Evi
     const c = published.has(r) ? r.p : (r.p.map((x) => Math.round(x / side) * side) as Point);
     return between(c, required(j.p)) <= diagonal(c[0], side) * 0.625;
   };
-  return { floor, trials, base, baseline, nearby, region };
+  return { floor, base, baseline, nearby, region };
 }

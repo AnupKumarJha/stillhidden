@@ -2,8 +2,9 @@ import { InputProblem, type Level } from '../types.ts';
 import { axis, digits, geographicKey, scan } from './coordinates.ts';
 import { toSquare } from './geo.ts';
 import { base } from './read/archive.ts';
-import { get, type Row, type State } from './read/survey.ts';
+import { get, kilometres, type Row, type State } from './read/survey.ts';
 import { fileOf, serialize, type Table } from './read/table.ts';
+import { metres } from './read/values.ts';
 
 const revealingPath = (name: string) => name.split('/').some((part) => scan(part).length);
 export const clone = (t: Table) => ({
@@ -27,17 +28,27 @@ export const set = (t: Table, r: string[], k: string, v: string) => {
   }
   r[i] = v;
 };
-export function grid(t: Table, r: string[], level: Level) {
+/** Write metres in the unit the column uses, over whatever stood there. */
+export const setUncertainty = (t: Table, r: string[], m: number) =>
+  set(t, r, 'coordinateUncertaintyInMeters', String(kilometres(t) ? Math.ceil(m) / 1000 : m));
+export function grid(t: Table, r: string[], level: Level, comma?: 'thousands' | 'decimal') {
   const a = axis(get(t, r, 'decimalLatitude')),
     b = axis(get(t, r, 'decimalLongitude'));
   if (!Number.isFinite(a + b) || !(a || b)) return false;
   const sq = toSquare(a, b, level);
-  const u = Number(digits(get(t, r, 'coordinateUncertaintyInMeters')).replace(',', '.')) || 0;
+  const u = metres(get(t, r, 'coordinateUncertaintyInMeters'), comma, kilometres(t) ? 1000 : 1) ?? 0;
   if (u >= sq.uncertainty && a === Number(sq.latitude) && b === Number(sq.longitude)) return false;
   set(t, r, 'decimalLatitude', sq.latitude);
   set(t, r, 'decimalLongitude', sq.longitude);
-  set(t, r, 'coordinateUncertaintyInMeters', String(sq.uncertainty + Math.ceil(u)));
+  setUncertainty(t, r, sq.uncertainty + Math.ceil(u));
   return true;
+}
+/** Take station names out of a sentence. An identifier or file name that carries one goes entirely. */
+export function withoutNames(s: string, names: readonly string[]) {
+  if (!/\s/.test(s.trim())) return '[withheld]';
+  return [...names]
+    .sort((a, b) => b.length - a.length)
+    .reduce((text, name) => text.replaceAll(name, '[withheld]'), s);
 }
 export function redact(s: string) {
   // Normalisation preserves one UTF-16 unit per input character. Use the
@@ -51,7 +62,13 @@ export function redact(s: string) {
   }
   return scan(out).length ? '[position withheld]' : out;
 }
-export function camera(tables: Table[], hidden: Row[], drop: boolean, level: Level) {
+export function camera(
+  tables: Table[],
+  hidden: Row[],
+  drop: boolean,
+  level: Level,
+  comma?: 'thousands' | 'decimal',
+) {
   const [t, d, m] = tables as [Table, Table, Table];
   const dep = new Set(hidden.map((r) => get(t, r.cells, 'deploymentID')));
   if (drop) {
@@ -65,7 +82,7 @@ export function camera(tables: Table[], hidden: Row[], drop: boolean, level: Lev
       for (const r of table.rows)
         if (dep.has(get(table, r, 'deploymentID'))) {
           if (table === d) {
-            grid(table, r, level);
+            grid(table, r, level, comma);
             set(table, r, 'locationID', '[withheld]');
           }
           table.headers.forEach((k, i) => {

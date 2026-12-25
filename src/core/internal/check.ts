@@ -22,10 +22,12 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
   const evidence: Evidence[] = [];
   const side = med(hidden.map((r) => (r.side >= 0.001 ? r.side : level))) || level;
   o.onProgress?.('links', 0, f.rows.length);
-  const selfTest =
+  const linked =
     open.length && hidden.length
       ? links(f, hidden, open, Math.min(1, Math.max(level, side)), evidence)
       : null;
+  const heading = (k: string) => label(f.main.headers[f.main.keys.indexOf(k)] ?? k);
+  const selfTest = linked?.self ? { ...linked.self, columns: linked.self.columns.map(heading) } : null;
   o.onProgress?.('photos', 0, f.pictures.size);
   const { missing, matched, linkedText } = inspect(
     f,
@@ -50,7 +52,7 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
             : null;
     const localSpread = e.reason === 'surroundings' || (e.reason === 'equal' && (e.count ?? 0) >= 3);
     const hideRange = localSpread || (e.d === 2 && (e.w ?? 0) < coarsest);
-    const columns = e.keys.map((k) => label(f.main.headers[f.main.keys.indexOf(k)] ?? k));
+    const columns = e.keys.map(heading);
     return {
       id: [e.d, String(e.row?.line ?? 0).padStart(6, '0'), e.reason, i].join('-'),
       row: e.row?.line ?? null,
@@ -64,6 +66,7 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
       usuallyWithin: hideRange ? null : (e.nine ?? null),
       basis: hideRange ? 'none' : (e.basis ?? 'this-file'),
       measured: null,
+      finerThanBlur: e.severity === 'leak' && (e.d === 2 || e.reason === 'surroundings'),
       alreadyPublic: e.public ?? false,
       leakType: code
         ? { iri: `${rasd}reason/${code}`, label: code.replace(/[A-Z]/g, (x) => ` ${x.toLowerCase()}`) }
@@ -87,7 +90,15 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
   const absent = hidden.filter((r) => !r.p).length;
   if (unreadable) notChecked.push({ code: 'unreadable' });
   if (absent) notChecked.push({ code: 'no-position', count: absent });
+  // A date nobody could read links nothing here, and may link everything for
+  // somebody else. Unread dates on open rows matter once a selected row has one.
+  const unread = hidden.filter((r) => r.unread).length,
+    others = open.filter((r) => r.unread).length,
+    unreadDates = unread > 0 || (others > 0.1 * open.length && hidden.some((r) => r.date.iso));
+  if (unreadDates) notChecked.push({ code: 'dates', count: unread + others });
+  if (linked?.untested) notChecked.push({ code: 'few', count: linked.untested });
   const inconclusive =
+    unreadDates ||
     unreadable ||
     survey.problems.some((p) => p.code === 'position') ||
     (hidden.length > 0 && absent === hidden.length && noPhoto && !linkedText) ||
@@ -115,6 +126,8 @@ export function examine(survey: Survey, o: CheckOptions, removed = false) {
     toolVersion: version,
     level,
     sensitiveRows: hidden.length,
+    openRows: open.length,
+    openUncertainty: med(open.filter((r) => r.u).map((r) => r.u)) || null,
     rowsWithLeaks: new Set(leaks.map((x) => x.row).filter(Boolean)).size,
     closest: leaks.reduce<number | null>(
       (m, x) => (x.within === null ? m : Math.min(m ?? Infinity, x.within)),

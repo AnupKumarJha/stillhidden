@@ -26,10 +26,14 @@ export type ColumnRole =
   | 'organismID'
   | 'locality'
   | 'verbatimLocality'
-  | 'habitat';
+  | 'habitat'
+  | 'catalogNumber'
+  | 'occurrenceRemarks';
 
 export interface OpenOptions {
   dateOrder?: 'dmy' | 'mdy';
+  /** What the comma in an uncertainty of "15,500" stands for. */
+  comma?: 'thousands' | 'decimal';
   columns?: Partial<Record<ColumnRole, string>>;
   onProgress?: Progress;
 }
@@ -44,9 +48,9 @@ export interface Problem {
 }
 export class InputProblem extends Error {
   readonly problem: Problem;
-  constructor(code: ProblemCode, rows?: number[]) {
+  constructor(code: ProblemCode, rows?: number[], column?: string) {
     super(code);
-    this.problem = { code, rows, file: 'input', stops: true };
+    this.problem = { code, rows, column, file: 'input', stops: true };
   }
 }
 
@@ -86,6 +90,7 @@ export interface Finding {
   readonly usuallyWithin: number | null; // metres
   readonly basis: 'this-file' | 'other-surveys' | 'written' | 'none';
   readonly measured: number | 'missed' | null; // reserved, always null in public results
+  readonly finerThanBlur: boolean; // a leak whose distance may be withheld. Never a range
   readonly alreadyPublic: boolean;
   readonly leakType: { iri: string; label: string } | null;
   readonly repair: RepairCode | null; // string union
@@ -95,12 +100,16 @@ export interface SelfTest {
   half: number;
   nineInTen: number;
   family: string;
+  columns: readonly string[]; // the clue that did it
+  samePlace: boolean; // half came back no farther off than the positions were recorded
 }
 export interface CheckResult {
   readonly toolVersion: string;
   readonly outcome: 'no-leak-found' | 'leaks-found' | 'inconclusive' | 'withheld'; // leaks-found if any leak or narrows
   readonly level: Level;
   readonly sensitiveRows: number;
+  readonly openRows: number;
+  readonly openUncertainty: number | null; // median stated by all open rows, a property of the file
   readonly rowsWithLeaks: number;
   readonly closest: number | null; // smallest within of any leak or narrows
   readonly findings: readonly Finding[];
@@ -123,6 +132,8 @@ export interface Plan {
   readonly closestAfter: number | null; // surroundings and strict links included
   readonly squareBefore: number | null; // median equivalent square side in metres
   readonly squareAfter: number | null;
+  readonly leaksBefore: number; // selected rows
+  readonly leaksAfter: number;
   readonly dates: { instant: number; day: number; month: number; year: number; withheld: number };
   readonly fieldsWithheld: Readonly<Record<string, number>>;
   readonly otherRowsChanged: number;
@@ -148,6 +159,8 @@ export type ProblemCode =
   | 'second-header'
   | 'position'
   | 'swapped'
+  | 'comma'
+  | 'uncertainty-unread'
   | 'date-contradiction'
   | 'date-order'
   | 'mixed-order'
@@ -168,6 +181,7 @@ export type ReasonCode =
   | 'written'
   | 'words'
   | 'equal'
+  | 'mention'
   | 'order'
   | 'row-order'
   | 'gap'
@@ -186,11 +200,23 @@ export type ReasonCode =
   | 'deployment'
   | 'overlap';
 export type RepairCode =
-  'redact' | 'cut' | 'move' | 'reduce' | 'reuse' | 'grid' | 'strip' | 'round' | 'withdraw' | 'review';
+  | 'redact'
+  | 'cut'
+  | 'name'
+  | 'move'
+  | 'reduce'
+  | 'reuse'
+  | 'grid'
+  | 'strip'
+  | 'round'
+  | 'withdraw'
+  | 'review';
 export type NotRunCode =
   'no-open' | 'no-photo' | 'no-older' | 'no-table' | 'no-position' | 'no-match' | 'unreadable';
 export type NotCheckedCode =
   | NotRunCode
+  | 'dates'
+  | 'few'
   | 'terrain'
   | 'outside'
   | 'pixels'

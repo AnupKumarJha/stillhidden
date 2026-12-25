@@ -8,67 +8,74 @@
       "half": 0,
       "nine": 0,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     },
     {
       "field": "locationID",
       "total": 874,
-      "hits": 795,
+      "hits": 874,
       "missed": 0,
-      "half": 359,
-      "nine": 700,
+      "half": 397,
+      "nine": 770,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     },
     {
       "field": "eventID",
       "total": 874,
-      "hits": 845,
+      "hits": 874,
       "missed": 0,
-      "half": 383,
-      "nine": 713,
+      "half": 395,
+      "nine": 735,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     },
     {
       "field": "parentEventID",
       "total": 874,
-      "hits": 800,
+      "hits": 803,
       "missed": 53,
-      "half": 341,
-      "nine": 673,
+      "half": 342,
+      "nine": 676,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     },
     {
       "field": "habitat",
       "total": 874,
-      "hits": 665,
+      "hits": 874,
       "missed": 0,
-      "half": 290,
-      "nine": 581,
+      "half": 397,
+      "nine": 770,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     },
     {
       "field": "locality",
       "total": 874,
-      "hits": 795,
+      "hits": 874,
       "missed": 0,
-      "half": 359,
-      "nine": 700,
+      "half": 397,
+      "nine": 770,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     },
     {
       "field": "custom",
       "total": 874,
-      "hits": 665,
+      "hits": 874,
       "missed": 0,
-      "half": 290,
-      "nine": 581,
+      "half": 397,
+      "nine": 770,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     },
     {
       "field": "recordNumber",
@@ -78,7 +85,8 @@
       "half": 432,
       "nine": 768,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     },
     {
       "field": "associatedMedia",
@@ -88,7 +96,8 @@
       "half": 432,
       "nine": 768,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     },
     {
       "field": "eventDate",
@@ -98,7 +107,8 @@
       "half": 447,
       "nine": 783,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     },
     {
       "field": "day",
@@ -108,7 +118,8 @@
       "half": 443,
       "nine": 779,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     },
     {
       "field": "month",
@@ -118,7 +129,8 @@
       "half": 372,
       "nine": 706,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     },
     {
       "field": "order",
@@ -128,7 +140,8 @@
       "half": 402,
       "nine": 710,
       "surroundings": 252,
-      "wrong": 19
+      "wrong": 19,
+      "unmeasured": 0
     }
   ],
   "repair": [
@@ -261,7 +274,7 @@
     {
       "seed": 808,
       "name": "links",
-      "remaining": 21,
+      "remaining": 20,
       "closest": null
     },
     {
@@ -315,7 +328,7 @@
     {
       "seed": 1111,
       "name": "links",
-      "remaining": 12,
+      "remaining": 11,
       "closest": null
     },
     {
@@ -339,7 +352,7 @@
     {
       "seed": 1212,
       "name": "links-wider",
-      "remaining": 18,
+      "remaining": 20,
       "closest": null
     },
     {

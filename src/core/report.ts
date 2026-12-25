@@ -22,6 +22,14 @@ const problems: Record<ProblemCode, Pair> = {
     'Missing or invalid position. Check the units and range.',
     'Falta la posición o es incorrecta. Revisa las unidades y los límites.',
   ],
+  'uncertainty-unread': [
+    'Could not read the uncertainty, so these rows count as having none. Write metres as a number, such as 30.',
+    'No se pudo leer la incertidumbre y estas filas cuentan como si no la tuvieran. Escribe los metros como número, por ejemplo 30.',
+  ],
+  comma: [
+    'Does the mark in a number such as 15,500 separate thousands or decimals? Choose one. On the command line use --comma thousands or --comma decimal.',
+    '¿El signo de un número como 15,500 separa miles o decimales? Elige una opción. En la línea de comandos usa --comma thousands o --comma decimal.',
+  ],
   swapped: [
     'Latitude and longitude seem reversed. Exchange the columns and reopen.',
     'Parece que la latitud y la longitud están invertidas. Intercambia las columnas y vuelve a abrir.',
@@ -51,8 +59,8 @@ const problems: Record<ProblemCode, Pair> = {
   ],
   one: ['One dataset at a time.', 'Elige un solo conjunto de datos.'],
   original: [
-    'This does not look like the original of this file. Check the IDs.',
-    'No parece el original de este archivo. Revisa los identificadores.',
+    'This does not look like the original of this file. At least ten IDs must match, and the places must agree with the blur.',
+    'No parece el original de este archivo. Deben coincidir al menos diez identificadores, y los lugares deben concordar con el difuminado.',
   ],
   selection: [
     'Choose a species in the file or mark all rows.',
@@ -66,7 +74,10 @@ const problems: Record<ProblemCode, Pair> = {
     'Check the options and choose a new output folder.',
     'Revisa las opciones y elige una carpeta nueva.',
   ],
-  date: ['Could not read a date. Use year-month-day.', 'No se pudo leer una fecha. Usa año-mes-día.'],
+  date: [
+    'Could not read a date or time, so nothing was compared by it. Write 2026-03-14 and 04:12.',
+    'No se pudo leer una fecha u hora y no se comparó nada con ella. Escribe 2026-03-14 y 04:12.',
+  ],
   path: ['Use local files with simple names.', 'Usa archivos locales con nombres sencillos.'],
   repair: [
     'Links remain after ten passes. Withhold the rows for review.',
@@ -83,6 +94,10 @@ const reasons: Record<ReasonCode, Pair> = {
     'Una dirección de tres palabras puede identificar el lugar.',
   ],
   equal: ['Other rows with this value show a place.', 'Otras filas con este valor muestran un lugar.'],
+  mention: [
+    'This text names a station or place that other rows show.',
+    'Este texto nombra una estación o un lugar que otras filas muestran.',
+  ],
   order: ['Nearby serial numbers connect records.', 'Los números consecutivos vinculan registros.'],
   'row-order': [
     'Rows on either side show where the team worked.',
@@ -102,7 +117,7 @@ const reasons: Record<ReasonCode, Pair> = {
   ],
   repeat: [
     'Different blurs of the same place can be combined.',
-    'Se pueden combinar varios desplazamientos del mismo lugar.',
+    'Se pueden combinar varios difuminados distintos del mismo lugar.',
   ],
   precision: [
     'The coordinate is finer than the chosen blur.',
@@ -141,6 +156,11 @@ const reasons: Record<ReasonCode, Pair> = {
   overlap: ['Different versions may narrow the search.', 'Dos versiones pueden acotar la búsqueda.'],
 };
 const missing: Record<NotCheckedCode, Pair> = {
+  dates: ['dates we could not read', 'fechas que no pudimos leer'],
+  few: [
+    'selected rows whose date or number has too few open rows to test',
+    'filas elegidas cuya fecha o número tiene muy pocas filas abiertas para probar',
+  ],
   terrain: ['terrain and reserve boundaries', 'terreno y límites de reservas'],
   outside: ['outside knowledge', 'información externa'],
   pixels: ['signs and text in pictures', 'señales y texto en fotos'],
@@ -159,9 +179,10 @@ const missing: Record<NotCheckedCode, Pair> = {
 const repairs: Record<RepairCode, Pair> = {
   redact: ['Remove position', 'Quitar posición'],
   cut: ['Withhold field', 'Ocultar campo'],
+  name: ['Remove the place name', 'Quitar el nombre del lugar'],
   move: ['Move rows', 'Mover filas'],
   reduce: ['Reduce date precision', 'Reducir precisión de fecha'],
-  reuse: ['Use one blur', 'Usar un solo desplazamiento'],
+  reuse: ['Use one blur', 'Usar un solo difuminado'],
   grid: ['Review grid size', 'Revisar cuadrícula'],
   strip: ['Remove metadata', 'Quitar metadatos'],
   round: ['Round height', 'Redondear altura'],

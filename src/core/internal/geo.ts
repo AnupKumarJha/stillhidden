@@ -36,6 +36,18 @@ export function pct(v: number[], p: number) {
   return required([...v].sort((a, b) => a - b)[Math.floor(v.length * p)]);
 }
 export const middle = (v: Point[]): Point => [med(v.map((p) => p[0])), med(v.map((p) => p[1]))];
+/**
+ * Whole metres from the centre of a square to its farthest corner, so that the
+ * stated uncertainty covers every point that rounds to it. Meridians meet at
+ * the poles, so that corner is on the side of the equator.
+ */
+export function cornerReach(latitude: number, level: number) {
+  const reach = [-1, 1].map((k) =>
+    dist(latitude, 0, Math.max(-90, Math.min(90, latitude + (k * level) / 2)), level / 2),
+  );
+  // The flat approximation inside dist is good to a few parts in a million over half a degree.
+  return Math.ceil(Math.max(...reach) * 1.00001);
+}
 export function toSquare(latitude: number, longitude: number, level: Level) {
   if (!levels.includes(level) || !(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180))
     throw new RangeError('Invalid grid');
@@ -46,7 +58,7 @@ export function toSquare(latitude: number, longitude: number, level: Level) {
   return {
     latitude: a.toFixed(places),
     longitude: (b === 180 ? -180 : b).toFixed(places),
-    uncertainty: Math.ceil(diagonal(a, level) / 2),
+    uncertainty: cornerReach(a, level),
   };
 }
 export function blurredAgain(copies: number, first: number) {

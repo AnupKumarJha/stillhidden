@@ -29,7 +29,8 @@ for (const field of [
     half = 0,
     nine = 0,
     surroundings = 0,
-    wrong = 0;
+    wrong = 0,
+    unmeasured = 0;
   for (let n = 1; n <= 12; n++) {
     const { survey, truth } = planted(n * 101, field);
     const { hidden, evidence, f } = examine(survey, { sensitive: ['hidden'], level: 0.1 });
@@ -43,16 +44,21 @@ for (const field of [
         surroundings++;
         if (between(area.p, p) > threshold) wrong++;
       }
-      const best = links.filter((e) => e.d === 2).sort((a, b) => required(a.w) - required(b.w))[0];
+      // A link found from too few rows has no predicted distance to score.
+      const best = links.filter((e) => e.d === 2).sort((a, b) => (a.w ?? Infinity) - (b.w ?? Infinity))[0];
       if (!best?.p) continue;
       hits++;
+      if (best.w === undefined) {
+        unmeasured++;
+        continue;
+      }
       const d = between(best.p, p);
-      if (d <= required(best.w)) half++;
+      if (d <= best.w) half++;
       if (d <= required(best.nine)) nine++;
       if (d > threshold) missed++;
     }
   }
-  rows.push({ field, total, hits, missed, half, nine, surroundings, wrong });
+  rows.push({ field, total, hits, missed, half, nine, surroundings, wrong, unmeasured });
   console.log(rows.at(-1));
 }
 for (let n = 1; n <= 12; n++) {

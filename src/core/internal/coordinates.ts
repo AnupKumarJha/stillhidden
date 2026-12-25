@@ -1,6 +1,6 @@
 import { decodeGeohash, decodePlus, fromMgrs, fromUtm } from './projection.ts';
 export type Candidate = { kind: string; lat: number; lon: number; half: number; text: string };
-const num = (s: string) => +s.replace(',', '.'),
+const num = (s: string) => +s.replace(',', '.').replace(/\s/g, ''),
   dec = (s: string) => (s.split(/[.,]/)[1] ?? '').length;
 const NS = 'N|S|NORTH|SOUTH|NORTE|SUR|SUL',
   EW = 'E|W|O|EAST|WEST|ESTE|OESTE|LESTE';
@@ -9,13 +9,48 @@ const DEG = '(?:\\s*[°ºd˚]\\s*|\\s*deg(?:rees|\\.)?\\s*|\\s*grados?\\s*|\\s*g
   MIN = "(?:\\s*['′’´]\\s*|\\s*min(?:utes|utos|\\.)?\\s*|\\s*m\\s+|[\\s:]+)",
   SEC = "(?:\\s*[\"″”]\\s*|\\s*''\\s*|\\s*sec(?:onds|\\.)?\\s*|\\s*seg(?:undos|\\.)?\\s*|\\s*)";
 const ANG = `(\\d{1,3}(?:[.,]\\d+)?)(?:${DEG}(\\d{1,2}(?:[.,]\\d+)?)(?:${MIN}(\\d{1,2}(?:[.,]\\d+)?))?)?(?:${SEC}|${MIN}|${DEG})`;
-const dms = new RegExp(`(?<![\\d.])${ANG}\\s*(${NS})\\b[\\s,;/|]*${ANG}\\s*(${EW})\\b`, 'gi'),
+const dms = new RegExp(`(?<![\\d.])${ANG}\\s*(${NS})(?![A-Z])[\\s,;/|]*${ANG}\\s*(${EW})\\b`, 'gi'),
   dmsPre = new RegExp(`\\b(${NS})\\s*${ANG}[\\s,;/|]*(${EW})\\s*${ANG}`, 'gi');
 const val = (d: string, m: string, s: string) => num(d) + (m ? num(m) / 60 : 0) + (s ? num(s) / 3600 : 0),
   hw = (d: string, m: string, s: string) =>
     s ? 0.5 / 3600 / 10 ** dec(s) : m ? 0.5 / 60 / 10 ** dec(m) : 0.5 / 10 ** dec(d);
 const ok = (la: number, lo: number) => Math.abs(la) <= 90 && Math.abs(lo) <= 180 && !(la === 0 && lo === 0);
-export function scan(t: string) {
+// Words and labels that people put between the two halves of a pair.
+const LABEL = '(?:lon(?:g(?:itude?)?)?|lat(?:itude?)?|[xy]|and|y|e|et|und)\\.?\\s*[=:]?\\s*';
+const SPLIT = `\\s*(?:[°º]\\s*)?(?:[;\\s/|()]|,(?=\\s)|(?=,))\\s*`;
+const decimals = new RegExp(
+    `(?<![\\d.,/-])([+-]?\\d{1,3}[.]\\d{3,})${SPLIT},?\\s*(?:${LABEL})?([+-]?\\s?\\d{1,3}[.]\\d{3,})(?![\\d.])`,
+    'gi',
+  ),
+  commas = new RegExp(
+    `(?<![\\d.,])([+-]?\\d{1,3},\\d{3,})${SPLIT}(?:${LABEL})?([+-]?\\d{1,3},\\d{3,})(?![\\d,])`,
+    'gi',
+  );
+const AXIS = '(?:[xyen]|este|norte|east(?:ing)?|north(?:ing)?|leste)\\.?\\s*[=:]?\\s*',
+  METRES =
+    '([1-9]\\d{5,6}(?:[.,]\\d+)?)(?!\\d|[.,]\\d)\\s*(?:m\\.?\\s*)?(?:(?:[en]|este|norte|easting|northing)\\b)?';
+const planar = new RegExp(
+  `(?<![\\d.,])(?:\\b${AXIS})?${METRES}[\\s,;/|()]*(?:(?:and|y)\\s+)?(?:${AXIS})?(?<=[^\\d])${METRES}`,
+  'gi',
+);
+// Camera file names carry yymmdd and hhmmss side by side.
+const clockwork = (a: string, b: string) =>
+  /^\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/.test(a) && /^(?:[01]\d|2[0-3])[0-5]\d[0-5]\d$/.test(b);
+/** The same text as a browser would show it. Map links encode commas, degree signs and spaces. */
+function unescaped(t: string) {
+  if (!/https?:|maps/i.test(t) || !/%[0-9a-f]{2}|\+/i.test(t)) return t;
+  try {
+    return decodeURIComponent(t.replaceAll('+', ' '));
+  } catch {
+    return t;
+  }
+}
+export function scan(raw: string): Candidate[] {
+  const plain = find(raw),
+    link = unescaped(raw);
+  return plain.length || link === raw ? plain : find(link);
+}
+function find(t: string) {
   const out: Candidate[] = [],
     put = (kind: string, lat: number, lon: number, h: number, text: string) => {
       if (ok(lat, lon) && !out.some((o) => Math.abs(o.lat - lat) < 1e-4 && Math.abs(o.lon - lon) < 1e-4))
@@ -28,7 +63,7 @@ export function scan(t: string) {
   for (m of t.matchAll(/\bgeo:(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)/gi))
     put('geo', +(m[1] ?? ''), +(m[2] ?? ''), 0.5 / 10 ** dec(m[2] ?? ''), m[0]);
   for (m of t.matchAll(
-    /(?:@|[?&](?:q|ll|query|center|sll|daddr|destination)=(?:loc:)?|!3d)(-?\d{1,2}\.\d+)(?:,|%2C|!4d)\+?(-?\d{1,3}\.\d+)/gi,
+    /(?:@|\/(?:place|search|dir)\/|[?&](?:q|ll|query|center|sll|daddr|destination)=(?:loc:)?|!3d)\s*([+-]?\d{1,2}\.\d+)(?:,|%2C|!4d)[+\s]*(-?\d{1,3}\.\d+)/gi,
   ))
     put('map link', +(m[1] ?? ''), +(m[2] ?? ''), 0.5 / 10 ** dec(m[2] ?? ''), m[0]);
   for (m of t.matchAll(/#map=[\d.]+\/(-?\d{1,2}\.\d+)\/(-?\d{1,3}\.\d+)/gi))
@@ -66,7 +101,7 @@ export function scan(t: string) {
       if (r) put('MGRS', ...r.p, r.size / 2 / 111e3, m[0]);
     }
   for (m of t.matchAll(
-    /\b(?:UTM\s*)?(?:zone|zona|huso)?\s*(\d{1,2})\s?([C-HJ-NP-X])?[\s,:;]*(?:X|E|easting|este)?\s*[=:]?\s*0?(\d{6}(?:[.,]\d+)?)\s*(?:m?\s?E|mE)?[\s,;/]+(?:Y|N|northing|norte)?\s*[=:]?\s*(\d{6,7}(?:[.,]\d+)?)\b/gi,
+    /\b(?:UTM\s*)?(?:zone|zona|huso)?\s*(\d{1,2})\s?([C-HJ-NP-X])?[\s,:;]*(?:X|E|easting|este)?\s*[=:]?\s*0?(\d{6}(?:[.,]\d+)?)\s*(?:m?\s?(?:easting|este|E))?[\s,;/]+(?:Y|N|northing|norte)?\s*[=:]?\s*(\d{6,7}(?:[.,]\d+)?)(?!\d|[.,]\d)(?:\s*m?\s?(?:northing|norte|N)\b)?/gi,
   )) {
     const z = +(m[1] ?? ''),
       E = num(m[3] ?? ''),
@@ -79,6 +114,21 @@ export function scan(t: string) {
       put('UTM', ...fromUtm(z, N >= 5.5e6, E, N), 0.5 / 111e3, m[0]);
     }
   }
+  // Metres with no zone, or in a national grid, cannot be placed on the globe
+  // here. Whoever reads the file will know the zone, so the pair still counts.
+  if (!out.some((o) => o.kind === 'UTM' || o.kind === 'MGRS'))
+    for (m of t.matchAll(planar)) {
+      const [a, b] = [m[1] ?? '', m[2] ?? ''];
+      // Bare numbers can be catalogue entries. Without a letter for the axis,
+      // one of them must be an easting a UTM zone can contain.
+      const easting = [a, b].some((x) => num(x) >= 166000 && num(x) <= 834000);
+      if (
+        clockwork(a, b) ||
+        (!easting && !/(?:^|[\d\s(.,;])[xyen]/i.test(m[0].replace(/\b(?:and|y)\s/gi, '')))
+      )
+        continue;
+      out.push({ kind: 'metres', lat: NaN, lon: NaN, half: NaN, text: m[0] });
+    }
   for (m of t.matchAll(
     /\b([23456789CFGHJMPQRV][23456789CFGHJMPQRVWX]{7}\+[23456789CFGHJMPQRVWX]{2,7})\b/gi,
   )) {
@@ -113,18 +163,14 @@ export function scan(t: string) {
     const reverse = Math.abs(num(a)) > 90;
     put(kind, num(reverse ? b : a), num(reverse ? a : b), 0.5 / 10 ** Math.min(dec(a), dec(b)), match[0]);
   }
+  for (m of t.matchAll(decimals)) decimalPair(m, 'decimal');
+  for (m of t.matchAll(commas)) decimalPair(m, 'decimal comma');
   for (m of t.matchAll(
-    /(?<![\d.,/-])([+-]?\d{1,3}[.]\d{3,})\s*(?:°\s*)?[,;\s/|]\s*(?:lon(?:g(?:itude)?)?\s*[=:]?\s*)?([+-]?\d{1,3}[.]\d{3,})(?![\d.])/gi,
-  ))
-    decimalPair(m, 'decimal');
-  for (m of t.matchAll(/(?<![\d.,])([+-]?\d{1,3},\d{3,})\s*[;\s/|]\s*([+-]?\d{1,3},\d{3,})(?![\d,])/g))
-    decimalPair(m, 'decimal comma');
-  for (m of t.matchAll(
-    /lon(?:g(?:itud(?:e)?)?)?[ :=]+([+-]?\d{1,3}[.,]\d{2,})[° ,;]+lat(?:itud(?:e)?)?[ :=]+([+-]?\d{1,2}[.,]\d{2,})/gi,
+    /lon(?:g(?:itud(?:e)?)?)?\.?[ :=]+([+-]?\d{1,3}[.,]\d{2,})[°º\s,;()[\]/|&]+lat(?:itud(?:e)?)?[ :=]+([+-]?\d{1,2}[.,]\d{2,})/gi,
   ))
     put('label', num(m[2] ?? ''), num(m[1] ?? ''), 0.5 / 10 ** dec(m[1] ?? ''), m[0]);
   for (m of t.matchAll(
-    /lat(?:itud(?:e)?)?[ :=]+([+-]?\d{1,2}[.,]\d{2,})[° ,;]+lon(?:g(?:itud(?:e)?)?)?[ :=]+([+-]?\d{1,3}[.,]\d{2,})/gi,
+    /lat(?:itud(?:e)?)?\.?[ :=]+([+-]?\d{1,2}[.,]\d{2,})[°º\s,;()[\]/|&]+lon(?:g(?:itud(?:e)?)?)?[ :=]+([+-]?\d{1,3}[.,]\d{2,})/gi,
   ))
     put('label', num(m[1] ?? ''), num(m[2] ?? ''), 0.5 / 10 ** dec(m[2] ?? ''), m[0]);
   return out.filter((o) =>
@@ -138,7 +184,7 @@ export const digits = (v: string) =>
   v
     .replace(/[०-९٠-٩۰-۹]/g, (x) => String(x.charCodeAt(0) - (x >= '०' ? 2406 : x >= '۰' ? 1776 : 1632)))
     .replaceAll('−', '-')
-    .replaceAll('\u00a0', ' ');
+    .replace(/[\u00a0\u202f]/g, ' ');
 export function axis(raw: string) {
   const t = digits(raw).trim().replace(',', '.').replace(/°$/, '');
   if (/^[+-]?\d+(?:\.\d+)?$/.test(t)) return Number(t);

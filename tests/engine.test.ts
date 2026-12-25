@@ -191,14 +191,23 @@ describe('link and blur boundaries', () => {
       expect(repeats).toHaveLength(n === 5 ? 5 : 0);
     }
   });
-  it('does not treat a label shared by 90% of local observations as a link', () => {
-    const rows = Array.from({ length: 10 }, (_, i) =>
-      ['open', i === 9 ? 'other' : 'common', -12.4 - i / 10000, -118.7, 20].join(','),
-    );
-    const s = table(
-      `species,locationID,lat,lon,accuracy\nhidden,common,-12.4,-118.7,15000\n${rows.join('\n')}`,
-    );
-    expect(checkSurvey(s, o).findings.some((x) => x.reason === 'equal')).toBe(false);
+  it('names the station when it covers its neighbourhood, but not a label that also covers other places', () => {
+    const survey = (column: string, elsewhere: string) => {
+      const rows = Array.from({ length: 30 }, (_, i) =>
+        i < 10
+          ? ['open', i === 9 ? 'other' : 'common', -12.4 - i / 10000, -118.7, 20]
+          : ['open', elsewhere, -14.4 - i / 10, -118.7, 20],
+      );
+      return checkSurvey(
+        table(
+          `species,${column},lat,lon,accuracy\nhidden,common,-12.4,-118.7,15000\n${rows.map((r) => r.join(',')).join('\n')}`,
+        ),
+        o,
+      ).findings.filter((x) => x.reason === 'equal');
+    };
+    expect(survey('locationID', 'far')).toMatchObject([{ severity: 'leak', columns: ['locationID'] }]);
+    expect(survey('recordedBy', 'common')).toEqual([]);
+    expect(survey('locality', 'common')).toEqual([]);
   });
   it('does not infer a tight surrounding area from two distant clusters', () => {
     const rows = Array.from({ length: 20 }, (_, i) =>
@@ -414,7 +423,6 @@ describe('reporting incomplete evidence', () => {
     expect(checkSurvey(valid, o).outcome).toBe('no-leak-found');
     expect(planRepairs(invalid, o).map((p) => p.name)).toEqual(['leave-out']);
     expect(() => applyPlan(invalid, 'links', o)).toThrow('position');
-    expect(() => table('species,lat,lon,accuracy\nhidden,-12.4,-118.7,15 km')).toThrow('position');
   });
   it('does not present withholding or an older disclosure as a successful recheck', () => {
     const s = table('id,species,lat,lon,accuracy\na,hidden,-12.4,-118.7,15500');

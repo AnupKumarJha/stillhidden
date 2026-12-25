@@ -14,7 +14,8 @@ import { required } from '../required.ts';
 import { base, metadata, unpack, validate } from './archive.ts';
 import { order, type Stamp, stamp } from './date.ts';
 import { jpeg } from './jpeg.ts';
-import { aliases, decode, readTable, type Table } from './table.ts';
+import { aliases, decode, type ReadOptions, readTable, type Table } from './table.ts';
+import { absent, doubtful, metres } from './values.ts';
 export interface Row {
   line: number;
   cells: string[];
@@ -25,6 +26,8 @@ export interface Row {
   date: Stamp;
   species: string;
   marked: boolean;
+  /** Date or time text that nobody here could read. */
+  unread: boolean;
 }
 export interface State {
   main: Table;
@@ -43,7 +46,7 @@ export const state = (s: Survey) => {
   return f;
 };
 export const get = (t: Table, r: string[], k: string) => r[t.keys.indexOf(k)]?.trim() ?? '';
-export const usable = (s: string) => (s.startsWith('[') ? '' : s);
+export const usable = (s: string) => (absent(s) ? '' : s);
 export const label = (s: string) =>
   scan(s).length || /\d{4,}|[<>@\r\n]|^\s*[+\-=]|\d+[.,]\d{2,}/.test(digits(s)) ? '[field]' : s.slice(0, 160);
 export function width(s: string) {
@@ -51,7 +54,10 @@ export function width(s: string) {
   const places = parts.at(-1)?.split(/[.,]/)[1]?.length ?? 0;
   return 10 ** -places / 60 ** Math.max(0, parts.length - 1);
 }
-export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}): Survey {
+/** "Incertidumbre (km)" states its unit in the heading. */
+export const kilometres = (t: Table) =>
+  /\bkm\b/i.test(t.headers[t.keys.indexOf('coordinateUncertaintyInMeters')] ?? '');
+export function openSurvey(input: readonly InputFile[], opts: ReadOptions = {}): Survey {
   if (!input.length) throw new InputProblem('empty');
   const zipped = input.length === 1 && /\.zip$/i.test(required(input[0]).name);
   if (!input.every((f) => f.name && f.bytes instanceof Uint8Array)) throw new InputProblem('format');
@@ -138,20 +144,40 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
   const deps = new Map<string, string[]>();
   if (pkg) for (const r of required(tables[1]).rows) deps.set(get(required(tables[1]), r, 'deploymentID'), r);
   const dates = main.rows.map((r) => get(main, r, 'eventDate')),
-    dated = dates.filter(Boolean);
+    dated = dates.filter((d) => !absent(d));
   const choice = order(dates, opts.dateOrder),
     utc = dated.length > 0 && dated.every((d) => /(Z|[+-]\d\d:?\d\d)$/.test(d));
   if (!utc && dates.some((d) => /\d:\d/.test(d)))
     problems.push({ code: 'clock', stops: false, file: 'input' });
+  // Say each thing once, with every row it applies to.
+  const noted = new Map<Problem['code'], number[]>();
+  const place = pkg ? required(tables[1]) : main,
+    spread = 'coordinateUncertaintyInMeters',
+    spreadName = label(place.headers[place.keys.indexOf(spread)] ?? spread),
+    unit = kilometres(place) ? 1000 : 1;
+  const unsure = doubtful(
+    place.rows.map((r) => get(place, r, spread)),
+    place.rows.slice(0, 200).map((r) => get(place, r, 'decimalLatitude')),
+  );
+  if (unsure.length && !opts.comma)
+    throw new InputProblem(
+      'comma',
+      unsure.map((i) => i + 2),
+      spreadName,
+    );
   const firstLine = problems.some((p) => p.code === 'second-header') ? 3 : 2;
   let swaps = 0;
   const counts = new Map<string, { name: string; rows: number; alreadyMarked: number }>();
   const rows = main.rows.map((cells, i): Row => {
     const line = i + firstLine,
       v = (k: string) => get(main, cells, k),
-      warn = (code: Problem['code']) => problems.push({ file: 'input', code, stops: false, rows: [line] });
+      warn = (code: Problem['code']) => {
+        const lines = noted.get(code) ?? [];
+        lines.push(line);
+        noted.set(code, lines);
+      };
     if (!(i % 5000)) opts.onProgress?.('read', i, main.rows.length);
-    const pos = pkg ? required(tables[1]) : main,
+    const pos = place,
       record = pkg ? deps.get(v('deploymentID')) : cells;
     if (!record) throw new InputProblem('package', [line]);
     const a = get(pos, record, 'decimalLatitude'),
@@ -159,12 +185,13 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
       lat = axis(a),
       lon = axis(b);
     const p: Point | null = Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon) ? [lat, lon] : null;
-    if (!p && (a || b)) {
+    if (!p && !(absent(a) && absent(b))) {
       warn('position');
       if (Math.abs(lat) > 90 && Math.abs(lat) <= 180 && Math.abs(lon) <= 90) swaps++;
     }
-    const u = Number(digits(get(pos, record, 'coordinateUncertaintyInMeters')).replace(',', '.'));
-    if (u < 0 || !Number.isFinite(u)) throw new InputProblem('position', [line]);
+    const stated = metres(get(pos, record, spread), opts.comma, unit),
+      u = stated ?? 0;
+    if (stated === null) warn('uncertainty-unread');
     const mark = v('dataGeneralizations'),
       marked = Boolean(mark || v('informationWithheld')),
       // Use a common scale. A latitude-specific distance can disclose latitude.
@@ -191,13 +218,27 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
       .join('-');
     const raw = dates[i] || parts,
       time = v('eventTime');
-    let date = stamp(raw + (time && raw && !raw.includes(':') ? `T${time}` : ''), choice, utc);
-    if (raw && !date.iso) warn('date');
-    if (parts && dates[i] && !date.iso.startsWith(parts)) warn('date-contradiction');
-    const verb = stamp(v('verbatimEventDate'), choice, utc);
+    let date = stamp(raw, choice, utc, time);
+    const text = v('verbatimEventDate'),
+      verb = stamp(text, choice, utc);
+    // Free text beside a full date usually repeats it. Beside a month or a
+    // blank it may hold the day we could not read.
+    const unread =
+      !!date.unread ||
+      (!!verb.unread && /\d/.test(digits(text)) && !['instant', 'day'].includes(date.precision));
+    if (unread) warn('date');
+    if (parts && dates[i] && date.iso && !date.iso.startsWith(parts)) warn('date-contradiction');
     if (verb.iso.length > date.iso.length || verb.precision === 'instant') date = verb;
-    return { line, cells, p, u, precision, side, date, species, marked };
+    return { line, cells, p, u, precision, side, date, species, marked, unread };
   });
+  for (const [code, lines] of noted)
+    problems.push({
+      file: 'input',
+      code,
+      stops: false,
+      rows: lines,
+      ...(code === 'uncertainty-unread' ? { column: spreadName } : {}),
+    });
   if (swaps > rows.length / 2) throw new InputProblem('swapped');
   const survey: Survey = {
     kind,
@@ -219,7 +260,7 @@ export function openSurvey(input: readonly InputFile[], opts: OpenOptions = {}):
     tables,
     zip: zipped,
     extra,
-    opts: { dateOrder: choice, columns: opts.columns },
+    opts: { dateOrder: choice, columns: opts.columns, comma: opts.comma },
   });
   return survey;
 }
@@ -244,39 +285,69 @@ export function selection(f: State, o: CheckOptions) {
   if (!levels.includes(level)) throw new InputProblem('option');
   return { hidden, level };
 }
-const originals = new WeakMap<Original, { survey: Survey; points: Map<Row, Point> }>();
+const originals = new WeakMap<Original, { survey: Survey; points: Map<Row, Point>; column: string }>();
+/** Open a second file with the choices already made for the first: its columns, date order and decimal mark. */
+export function openRelated(files: readonly InputFile[], survey: Survey): Survey {
+  const { opts } = state(survey);
+  // Dates decide nothing about where the second file puts a row, so an
+  // ambiguous order there is not worth another question.
+  const options: ReadOptions = {
+    ...opts,
+    dateOrder: opts.dateOrder ?? 'dmy',
+    comma: opts.comma ?? 'thousands',
+    lenient: true,
+  };
+  try {
+    return openSurvey(files, options);
+  } catch (e) {
+    if (!(e instanceof InputProblem) || e.problem.code !== 'mixed-order') throw e;
+    return openSurvey(files, { ...options, columns: { ...opts.columns, eventDate: '' } });
+  }
+}
 export function openOriginal(
   files: readonly InputFile[],
   survey: Survey,
   options?: { idColumn?: string },
 ): Original {
   const f = state(survey),
-    other = state(openSurvey(files)),
-    points = new Map<Row, Point>();
-  function index(t: State) {
-    const i = options?.idColumn
-      ? t.main.headers.indexOf(options.idColumn)
-      : t.main.keys.indexOf('occurrenceID');
+    other = state(openRelated(files, survey));
+  function index(t: State, i: number) {
     const map = new Map<string, Row | null>();
     for (const r of t.rows) {
-      const k = r.cells[i];
+      const k = usable(r.cells[i]?.trim() ?? '');
       if (k) map.set(k, map.has(k) ? null : r);
     }
     return map;
   }
-  const src = index(other);
-  for (const [id, r] of index(f)) {
-    const p = src.get(id)?.p;
-    if (r && p) points.set(r, p);
+  let points = new Map<Row, Point>(),
+    column = '';
+  // Museums number specimens where trackers number occurrences. Use whichever
+  // identifier pairs more rows.
+  for (const role of options?.idColumn ? [options.idColumn] : ['occurrenceID', 'catalogNumber']) {
+    const at = (t: State) => (options?.idColumn ? t.main.headers : t.main.keys).indexOf(role);
+    if (at(f) < 0) continue;
+    column ||= label(required(f.main.headers[at(f)]));
+    if (at(other) < 0) continue;
+    const src = index(other, at(other)),
+      found = new Map<Row, Point>();
+    for (const [id, r] of index(f, at(f))) {
+      const p = src.get(id)?.p;
+      if (r && p) found.set(r, p);
+    }
+    if (found.size > points.size) {
+      points = found;
+      column = label(required(f.main.headers[at(f)]));
+    }
   }
-  if (points.size < 10) throw new InputProblem('original');
+  if (points.size < 10) throw new InputProblem('original', undefined, column);
   const result = { matched: points.size, unmatched: f.rows.length - points.size };
-  originals.set(result, { survey, points });
+  originals.set(result, { survey, points, column });
   return result;
 }
 export function verified(s: Survey, o: Original, hidden: Row[]) {
   const d = originals.get(o);
   if (d?.survey !== s) throw new InputProblem('original');
+  const refuse = () => new InputProblem('original', undefined, d.column);
   const set = new Set(hidden);
   let open = 0,
     agree = 0;
@@ -285,12 +356,12 @@ export function verified(s: Survey, o: Original, hidden: Row[]) {
     const distance = between(r.p, p),
       u = r.u || r.precision;
     if (set.has(r)) {
-      if (distance > 1.5 * u) throw new InputProblem('original');
+      if (distance > 1.5 * u) throw refuse();
     } else {
       open++;
       if (distance <= u) agree++;
     }
   }
-  if (open < 10 || agree < 0.95 * open) throw new InputProblem('original');
+  if (open < 10 || agree < 0.95 * open) throw refuse();
   return d.points;
 }

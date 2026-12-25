@@ -1,6 +1,6 @@
 import type { DetectorNumber, Finding, ReasonCode, RepairCode, SelfTest, Severity } from '../types.ts';
-import { between, med, type Point, pct } from './geo.ts';
-import { centre, group, lower, neighbourhood, thin } from './neighbourhood.ts';
+import { between, diagonal, med, type Point, pct } from './geo.ts';
+import { centre, group, lower, neighbourhood, precision, thin } from './neighbourhood.ts';
 import { type Row, type State, usable } from './read/survey.ts';
 import { required } from './required.ts';
 export type Evidence = {
@@ -16,6 +16,7 @@ export type Evidence = {
   count?: number;
   basis?: Finding['basis'];
   public?: boolean;
+  names?: string[]; // the words to take out of a longer text
 };
 const fallback = [
   [14, 51, 134],
@@ -27,20 +28,47 @@ const fallback = [
 ];
 const known =
   /^(eventID|parentEventID|locationID|deploymentID|recordNumber|associatedMedia|recordedBy|locality|verbatimLocality)$/;
+// Two records with the same value here were made at one place, or close to it.
+// One open row is then enough to give the hidden one away.
+const place =
+  /^(eventID|parentEventID|locationID|deploymentID|associatedMedia|locality|verbatimLocality|organismID)$/;
 export const skip =
   /^(decimalLatitude|decimalLongitude|coordinateUncertaintyInMeters|scientificName|eventTime|eventDate|verbatimEventDate|day|month|year|dataGeneralizations|informationWithheld)$/;
-type Guess = { helpers: Row[]; gap?: number };
+type Guess = { helpers: Row[]; gap?: number; everywhere?: number };
+/** Station names are typed as CT-09, CT 09 and ct_09. Compare what is left without the joints. */
+const parts = (s: string) => [...s.normalize('NFC').matchAll(/\p{L}+|\p{N}+/gu)];
+const telling = (key: string) => (/\p{N}/u.test(key) ? /\p{L}/u.test(key) : key.length >= 5);
 type Trial = { e: number[]; floor: number[]; values: Set<string> };
-export function links(f: State, hidden: Row[], open: Row[], side: number, out: Evidence[]) {
+export function links(
+  f: State,
+  hidden: Row[],
+  published: Row[],
+  side: number,
+  out: Evidence[],
+): { self: SelfTest | null; untested: number } {
   let self: SelfTest | null = null;
-  const { floor, trials, base, baseline, nearby, region } = neighbourhood(hidden, open, side, out);
+  const untested = new Set<Row>();
+  const cell = diagonal(0, side);
+  // A row written on the same coarse grid cannot place its neighbour any
+  // better. Judge by the written digits. A stated uncertainty can only bring a
+  // row back in, so editing one cannot reveal which row had helped.
+  const open = published.filter((j) => j.precision < 0.9 * cell || (j.u > 0 && j.u < cell / 4));
+  const recorded = med(open.map(precision));
+  // Rows of one fixed camera repeat its position exactly. A guess is still no
+  // better than the digits it was written with, taken over the whole file.
+  const resolution = Math.max(1, med(open.map((j) => Math.min(j.u || Infinity, j.precision / 2))));
+  // Coarse rows still show that people worked in the area, so they count there.
+  const { floor, base, baseline, nearby, region } = neighbourhood(hidden, published, side, out);
+  const trials = thin(open, 600);
   const best = new Map<Row, Evidence>();
+  let named = false;
   function run(
     reason: ReasonCode,
     keys: string[],
     guess: (r: Row) => Guess | undefined,
     key: (r: Row) => string,
     targets = hidden,
+    located = false,
   ) {
     const time = reason === 'time' || reason === 'period',
       bins = new Map<number, Trial>();
@@ -58,8 +86,17 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
     for (const t of bins.values())
       if (t.e.length >= 30 && t.values.size >= 2) {
         const half = med(t.e);
-        if (!self || half < self.half)
-          self = { tested: t.e.length, half, nineInTen: pct(t.e, 0.9), family: reason };
+        if (!self || half < self.half || (half === self.half && place.test(keys[0] ?? '') && !named)) {
+          self = {
+            tested: t.e.length,
+            half,
+            nineInTen: pct(t.e, 0.9),
+            family: reason,
+            columns: keys,
+            samePlace: half <= recorded,
+          };
+          named = place.test(keys[0] ?? '');
+        }
       }
     const summaries = new Map(
       [...bins].map(([k, t]) => [
@@ -77,12 +114,23 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
       const g = guess(r);
       if (!g?.helpers.length) continue;
       const js = g.helpers;
-      if ((reason === 'equal' || reason === 'period') && js.length >= 0.9 * region(r).length) continue;
+      // Does the value belong to this place alone? A station does. A collector
+      // or a province also has rows elsewhere, and where it covers every open
+      // row nearby it says no more than those rows say without it.
+      const local = located && js.length >= 0.9 * (g.everywhere ?? Infinity);
+      if (
+        (reason === 'equal' || (reason === 'period' && region(r).length >= 3)) &&
+        !local &&
+        js.length >= 0.9 * region(r).length
+      )
+        continue;
       const k = bin(g.gap),
         t = summaries.get(k),
         other = !t?.ok && reason === 'time' && keys.includes('recordedBy');
       const p = centre(js),
-        fl = required(floor.get(r));
+        // The rows of one station often are the whole neighbourhood. Measured
+        // against themselves they would seem to add nothing.
+        fl = local ? base(r) : required(floor.get(r));
       let w = t?.w ?? Infinity,
         nine = t?.nine ?? Infinity,
         q = t?.q ?? Infinity;
@@ -93,20 +141,39 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
         nine = pct(e, 0.9);
         q = pct(e, 0.75);
       }
-      w = Math.max(w, 1);
-      nine = Math.max(nine, 1);
-      const strong = (other || (!!t && t.w <= 0.5 * t.base)) && w <= 0.5 * fl && q <= base(r);
+      w = Math.max(w, resolution);
+      nine = Math.max(nine, resolution);
+      const strong =
+        (other || local || (!!t && Math.max(t.w, resolution) <= 0.5 * t.base)) &&
+        w <= 0.5 * fl &&
+        q <= base(r);
       const strict = (time || known.test(keys[0] ?? '')) && w < 0.9 * fl;
-      const weak = !t?.ok && !other;
+      const weak = !t?.ok && !other && !(local && js.length >= 3);
       if (!weak && !strong && !strict) continue;
-      if (weak && reason !== 'equal') continue;
+      // Too few rows to say how close the guess lands. A shared station, or a
+      // day in the field with the same person, still points somewhere.
+      const points =
+        (reason === 'equal' && place.test(keys[0] ?? '')) ||
+        (reason === 'period' && r.date.precision === 'day' && keys.includes('recordedBy'));
+      if (weak && reason !== 'equal' && !points) {
+        untested.add(r);
+        continue;
+      }
       const ev: Evidence = {
         row: r,
         d: 2,
         reason,
         keys,
         fix: time ? 'reduce' : reason === 'row-order' ? 'move' : 'cut',
-        severity: weak ? 'look' : strong ? 'leak' : r.date.precision === 'year' && time ? 'look' : 'narrows',
+        severity: weak
+          ? points
+            ? 'narrows'
+            : 'look'
+          : strong
+            ? 'leak'
+            : r.date.precision === 'year' && time
+              ? 'look'
+              : 'narrows',
         p,
         count: js.length,
         w: weak ? undefined : w,
@@ -119,24 +186,86 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
       } else out.push(ev);
     }
   }
+  // A column nobody recognised is a station column all the same if its values
+  // keep to one spot each while the survey does not.
+  function confined(by: Map<string, Row[]>) {
+    const tight = (rows: Row[]) => {
+      const some = thin(rows, 50),
+        c = centre(some);
+      return some.every((j) => between(c, required(j.p)) <= 0.25 * cell);
+    };
+    const lists = [...by.values()].filter((x) => x.length >= 2);
+    return lists.length >= 3 && !tight(open) && lists.filter(tight).length >= 0.8 * lists.length;
+  }
+  const places = new Map<string, Row[]>();
+  function remember(v: string, rows: Row[]) {
+    const key = parts(v)
+      .map((m) => m[0])
+      .join('')
+      .toLowerCase();
+    if (telling(key) && !places.has(key)) places.set(key, rows);
+  }
+  // A note, an event number or a file name can carry the station that was
+  // removed from its own column.
+  function mentioned(r: Row, text: string, itself: string) {
+    const found: { text: string; helpers: number }[] = [],
+      tokens = parts(text);
+    for (let a = 0; a < tokens.length; a++) {
+      let key = '';
+      for (let b = a; b < Math.min(tokens.length, a + 8); b++) {
+        const first = required(tokens[a]),
+          last = required(tokens[b]);
+        key += last[0].toLowerCase();
+        const rows = places.get(key),
+          words = text.slice(first.index, last.index + last[0].length);
+        if (!rows || words === itself.trim()) continue;
+        const some = thin(rows, 1500),
+          helpers = some.filter((j) => nearby(r, j)).length;
+        if (helpers && helpers >= 0.9 * some.length) found.push({ text: words, helpers });
+      }
+    }
+    return found;
+  }
   const value = (i: number) => (r: Row) => usable(r.cells[i]?.trim() ?? '');
   for (const [i, name] of f.main.keys.entries()) {
     if (skip.test(name) || /^(genus|family|order|class|kingdom|phylum)$/i.test(required(f.main.headers[i])))
       continue;
     const key = value(i),
       by = group(open, key);
+    if (place.test(name)) for (const [v, rows] of by) remember(v, rows);
     if (hidden.some((r) => by.has(key(r))))
       run(
         'equal',
         [name],
         (r) => {
           const list = by.get(key(r));
-          if (!list || list.length === open.length) return;
-          return { helpers: thin(list, 1500).filter((j) => j !== r && nearby(r, j)) };
+          if (!list || (list.length === open.length && !place.test(name))) return;
+          const some = thin(list, 1500);
+          return { helpers: some.filter((j) => j !== r && nearby(r, j)), everywhere: some.length };
         },
         key,
+        hidden,
+        place.test(name) || confined(by),
       );
   }
+  for (const r of hidden)
+    for (const [i, text] of r.cells.entries()) {
+      const column = required(f.main.keys[i]);
+      if (!text || skip.test(column) || !usable(text)) continue;
+      const found = mentioned(r, text, place.test(column) ? text : '');
+      if (found.length)
+        out.push({
+          row: r,
+          d: 2,
+          reason: 'mention',
+          keys: [column],
+          fix: 'name',
+          severity: 'narrows',
+          names: found.map((x) => x.text),
+          count: Math.max(...found.map((x) => x.helpers)),
+          basis: 'none',
+        });
+    }
   for (const [i, name] of [...f.main.keys, 'row-order'].entries()) {
     const file = name === 'row-order';
     if (!file && (skip.test(name) || !hidden.some(value(i)))) continue;
@@ -254,5 +383,5 @@ export function links(f: State, hidden: Row[], open: Row[], side: number, out: E
     }
   }
   out.push(...best.values());
-  return self;
+  return { self, untested: untested.size };
 }

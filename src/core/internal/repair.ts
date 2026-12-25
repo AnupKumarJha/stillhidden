@@ -12,7 +12,17 @@ import {
 import { examine } from './check.ts';
 import { scan } from './coordinates.ts';
 import { match, value } from './detect.ts';
-import { camera, clone, grid, redact, reduce, set, writeCopy } from './edits.ts';
+import {
+  camera,
+  clone,
+  grid,
+  redact,
+  reduce,
+  set,
+  setUncertainty,
+  withoutNames,
+  writeCopy,
+} from './edits.ts';
 import { diagonal, levels, med, toSquare } from './geo.ts';
 import type { Evidence } from './links.ts';
 import { type Change, note } from './note.ts';
@@ -100,7 +110,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
           // A large uncertainty can accompany very precise written axes.
           // Treat neighbours by grid membership, independent of a link.
           r.precision < diagonal(0, level) &&
-          grid(t, cells, level)
+          grid(t, cells, level, f.opts.comma)
         ) {
           others++;
           record('grid', id);
@@ -126,7 +136,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
         const sq = toSquare(...r.p, level);
         update('decimalLatitude', sq.latitude);
         update('decimalLongitude', sq.longitude);
-        update('coordinateUncertaintyInMeters', String(sq.uncertainty + Math.ceil(r.u)));
+        setUncertainty(t, cells, sq.uncertainty + Math.ceil(r.u));
         record('grid', who);
       }
       for (const e of findings) {
@@ -136,7 +146,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
             const sq = toSquare(...origPt, level);
             update('decimalLatitude', sq.latitude);
             update('decimalLongitude', sq.longitude);
-            update('coordinateUncertaintyInMeters', String(sq.uncertainty));
+            setUncertainty(t, cells, sq.uncertainty);
             record('grid', who);
           } else {
             const k = required(e.keys[0]),
@@ -149,10 +159,10 @@ function perform(s: Survey, name: PlanName, o: Options) {
             record('cut', who);
           }
         }
-        if (e.fix === 'cut' || e.fix === 'redact' || e.fix === 'round')
+        if (e.fix === 'cut' || e.fix === 'redact' || e.fix === 'round' || e.fix === 'name')
           for (const k of e.keys) {
             if (
-              (cam && ['deploymentID', 'eventID', 'occurrenceID', 'mediaID'].includes(k)) ||
+              (cam && ['deploymentID', 'occurrenceID', 'mediaID'].includes(k)) ||
               (k === 'occurrenceID' && rekey)
             )
               continue;
@@ -161,11 +171,13 @@ function perform(s: Survey, name: PlanName, o: Options) {
             const next =
               e.fix === 'redact'
                 ? redact(v)
-                : e.fix === 'round'
-                  ? v.replace(/-?\d+(?:\.\d+)?/, (n) => String(Math.round(+n / 500) * 500))
-                  : /Elevation|Number/.test(k)
-                    ? ''
-                    : '[withheld]';
+                : e.fix === 'name'
+                  ? withoutNames(v, e.names ?? [])
+                  : e.fix === 'round'
+                    ? v.replace(/-?\d+(?:\.\d+)?/, (n) => String(Math.round(+n / 500) * 500))
+                    : /Elevation|Number/.test(k) || (cam && k === 'eventID')
+                      ? ''
+                      : '[withheld]';
             if (v !== next) {
               update(k, next);
               fields[k] = (fields[k] ?? 0) + 1;
@@ -204,7 +216,7 @@ function perform(s: Survey, name: PlanName, o: Options) {
     t.rows = rows.concat(
       later.sort((a, b) => hash(o.salt + a.join('|')).localeCompare(hash(o.salt + b.join('|')))),
     );
-    const retained = cam ? camera(tables, hidden, drop, level) : null;
+    const retained = cam ? camera(tables, hidden, drop, level, f.opts.comma) : null;
     if (cam && !drop) {
       for (const r of hidden) record('grid', value(f, r, 'occurrenceID'));
       others = f.rows.filter(
@@ -277,6 +289,8 @@ function perform(s: Survey, name: PlanName, o: Options) {
     name,
     recommended: false,
     reachesLevel: recheck.outcome === 'withheld' || recheck.outcome === 'no-leak-found',
+    leaksBefore: before.rowsWithLeaks,
+    leaksAfter: recheck.rowsWithLeaks,
     closestBefore: before.closest,
     closestAfter: recheck.closest,
     squareBefore: med(start.hidden.map((r) => r.side * 111320)) || null,
