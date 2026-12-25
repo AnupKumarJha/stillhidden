@@ -11,7 +11,7 @@ Run `npm ci && npm run verify`. The [register](../src/proof/checks.ts) fixes inp
 
 Run `python3 -I research/holdout.py data/frozen/common-species.csv`. In 6,519 common records the median error from the centre was 8,217.7 m. Among the 5,594 with a same-person companion of another species on the same day, nearest in time gave 40.3 m, with 64.46% under 100 m. With no link beyond sharing a square, the median was 859.1 m over 6,513 trials. The populations differ. No claim about an actual endangered species follows. A month here is a block of 30 relative days.
 
-A separate check using the local 2024 common-species extract reproduced the scout's nearest-time medians of 63 m in South Africa in May (194 companions among 233 timed records), 69 m in Brazil in September (186 of 208) and 127 m in India in January (23 of 35). This experiment allowed same-species companions and used absolute times. Australia and the US were absent from that local extract.
+A separate check using the local 2024 common-species extract reproduced the nearest-time medians of the first exploratory run of 63 m in South Africa in May (194 companions among 233 timed records), 69 m in Brazil in September (186 of 208) and 127 m in India in January (23 of 35). This experiment allowed same-species companions and used absolute times. Australia and the US were absent from that local extract.
 
 ## Earlier calibration on species held out from tuning
 

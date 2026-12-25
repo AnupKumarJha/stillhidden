@@ -152,4 +152,8 @@ export const en = {
   files: 'files',
   thousands: 'It separates thousands',
   decimal: 'It marks decimals',
+  sourceCode: 'Source code',
+  limits: 'What it cannot see',
+  howMade: 'How it was made',
+  licences: 'Licences',
 };

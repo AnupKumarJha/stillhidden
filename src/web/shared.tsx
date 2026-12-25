@@ -33,6 +33,7 @@ export function Bolts() {
     </>
   );
 }
+const REPO = 'https://github.com/AnupKumarJha/stillhidden';
 export function Footer() {
   return (
     <footer>
@@ -41,6 +42,12 @@ export function Footer() {
       Anup Kumar Jha
       <Dot />
       Apache-2.0
+      <span class="papers">
+        <a href={REPO}>{t.sourceCode}</a>
+        <a href={`${REPO}/blob/main/docs/LIMITS.md`}>{t.limits}</a>
+        <a href={`${REPO}/blob/main/docs/PROVENANCE.md`}>{t.howMade}</a>
+        <a href="./THIRD-PARTY.txt">{t.licences}</a>
+      </span>
     </footer>
   );
 }

@@ -154,4 +154,8 @@ export const es: typeof en = {
   files: 'archivos',
   thousands: 'Separa miles',
   decimal: 'Marca decimales',
+  sourceCode: 'Código fuente',
+  limits: 'Lo que no puede ver (en inglés)',
+  howMade: 'Cómo se hizo (en inglés)',
+  licences: 'Licencias',
 };

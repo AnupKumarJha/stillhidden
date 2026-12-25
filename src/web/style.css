@@ -654,6 +654,16 @@ footer,
   color: var(--ink2);
   padding: 0 0 14px;
 }
+.papers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.papers a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 table {
   border-collapse: collapse;
   width: 100%;
